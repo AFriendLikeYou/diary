@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varianten-Lückenfinder</title>
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--border:#d9d9d4;--text:#1a1a1a;--muted:#5e5e5a;--accent:#2457c5;--on-accent:#fff;--ok:#1d7a3a;--warn:#a35a00;--bad:#b3261e;--ok-bg:#e6f3ea;--bad-bg:#fbe9e7;--skip-bg:#ececea;--r:4px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80;--ok-bg:#1f3326;--bad-bg:#3a2321;--skip-bg:#2e2e2c}}
+:root[data-theme="dark"]{--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80;--ok-bg:#1f3326;--bad-bg:#3a2321;--skip-bg:#2e2e2c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}h3{font-size:14px;margin:16px 0 6px}p{margin:0 0 12px;color:var(--muted)}a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.explain{margin:0 0 24px}.explain h2{font-size:15px;margin:0 0 4px}.explain>p{margin:0 0 12px}
+.ba{display:grid;gap:12px;grid-template-columns:1fr 1fr}@media (max-width:640px){.ba{grid-template-columns:1fr}}
+.ba figure{margin:0;border:1px solid var(--border);border-radius:var(--r);padding:12px;background:var(--bg);min-width:0;overflow:hidden}
+.ba figcaption{font-size:13px;font-weight:600;margin-bottom:8px}.ba figcaption.bad{color:var(--bad)}.ba figcaption.good{color:var(--ok)}
+.ba .note{font-size:13px;color:var(--muted);margin-top:8px}
+.layers{font:12px/1.7 ui-monospace,Menlo,monospace;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);padding:6px 8px}
+.layers div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.layers .x{color:var(--bad)}
+.problem{margin:16px 0 24px}.problem h2{margin:0 0 8px;font-size:15px}.problem ul{margin:0 0 8px;padding-left:18px}.problem li{margin:4px 0}.problem small{color:var(--muted)}
+label{display:block;font-weight:600;margin-bottom:4px}
+textarea{width:100%;min-height:170px;font:13px/1.5 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text);resize:vertical}
+textarea#skip{min-height:64px}
+button{font:inherit;padding:6px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin-top:12px}.row label{margin:0;font-weight:400}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}th{color:var(--muted);font-weight:600}
+table.matrix th,table.matrix td{border:1px solid var(--border);text-align:center;min-width:64px}
+table.matrix th[scope=row]{text-align:left;white-space:nowrap;color:var(--text);font-weight:400}
+td.have{background:var(--ok-bg);color:var(--ok)}td.miss{background:var(--bad-bg);color:var(--bad);font-weight:600}td.skip{background:var(--skip-bg);color:var(--muted)}td.dup{background:var(--bad-bg);color:var(--warn);font-weight:600}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0}.legend span{display:inline-flex;gap:4px;align-items:center}.legend i{display:inline-block;width:14px;height:14px;border:1px solid var(--border)}
+.findings{list-style:none;padding:0;margin:0}.findings li{padding:8px 0;border-bottom:1px solid var(--border)}.findings li:last-child{border:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:2px;margin-right:6px;border:1px solid currentColor}
+.warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--ok)}
+code,.m{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+h2:focus{outline:none}
+.score{font-size:28px;font-weight:700;color:var(--text);margin:0}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.stats .card{padding:12px}.stats p{margin:0;font-size:13px}.stats p.score{font-size:28px;line-height:1.2}
+pre.code{margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--border);padding:8px;border-radius:2px;max-height:320px;overflow:auto}
+.err{color:var(--bad)}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../index.html">← Alle Tools</a></p>
+<h1>Varianten-Lückenfinder</h1>
+<div class="card problem"><h2>Welches Problem es löst</h2><ul>
+<li>Variantennamen wie <code>Type=Regular, State=Default</code> gehen kaputt: Plötzlich stehen nur noch die Werte da, Figma meldet „invalid name“ und die Auswahlfelder zeigen einen Strich. Wo genau, sieht man erst beim Durchklicken. <a href="https://forum.figma.com/report-a-problem-6/component-variant-properties-break-every-time-reproducible-bug-on-double-click-rename-56226">Figma-Forum 56226</a>, <a href="https://forum.figma.com/report-a-problem-6/component-variant-layer-has-invalid-name-55795">Figma-Forum 55795</a></li>
+<li>Figma meldet „The properties and values of this variant are conflicting“, also zwei Varianten mit derselben Kombination, und die Betroffenen finden nicht, welche. <a href="https://forum.figma.com/report-a-problem-6/properties-and-values-of-this-variant-are-conflicting-but-they-are-not-51633">Figma-Forum 51633</a></li>
+<li>In öffentlichen Figma-Kits fehlen ganze Zustandskombinationen wie „schreibgeschützt + Fokus“ oder „Hover + Fehler“, weil alles in einer einzigen Eigenschaft „State“ steckt. <a href="https://nathanacurtis.substack.com/p/the-sorry-state-of-states-89dd4668737e">Nathan Curtis: The Sorry State of States</a></li>
+</ul><small>Gelesen am 09.12.2026, Quellen in meta/probleme.md.</small></div>
+
+<div class="card explain"><h2>So sieht das Problem aus</h2>
+<p>Eine Komponente in Figma hat Eigenschaften, zum Beispiel Art, Größe und Zustand. Jede Kombination braucht eine eigene Variante. Bei drei Arten, zwei Größen und vier Zuständen sind das 24 Stück. Fehlt eine, merkt das erst jemand, der genau diese Kombination einstellt, und dann springt die Komponente auf etwas anderes.</p>
+<div class="ba">
+<figure><figcaption class="bad">Vorher: eine lange Ebenenliste, Lücken unsichtbar</figcaption>
+<div class="layers">
+<div>Type=Primary, Size=M, State=Default</div>
+<div>Type=Primary, Size=M, State=Hover</div>
+<div>Type=Primary, Size=M, State=hover</div>
+<div class="x">Secondary, M, Pressed</div>
+<div>Type=Secondary, Size=M, State=Default</div>
+<div>Type=Secondary, Size=M, State=Inactive</div>
+<div>Type=Primary, Size=M, State=Hover</div>
+</div>
+<div class="note">Eine Zeile ohne Eigenschaftsnamen, eine doppelte, „hover“ klein geschrieben, „Inactive“ statt „Disabled“. Fällt beim Lesen kaum auf.</div></figure>
+<figure><figcaption class="good">Nachher: jede Kombination als Kästchen</figcaption>
+<div class="wrap"><table class="matrix" aria-label="Beispielmatrix">
+<thead><tr><th scope="col">Type · Size</th><th scope="col">Default</th><th scope="col">Hover</th><th scope="col">Pressed</th><th scope="col">Disabled</th></tr></thead>
+<tbody><tr><th scope="row">Primary · M</th><td class="have">✓</td><td class="dup">×3</td><td class="miss">fehlt</td><td class="miss">fehlt</td></tr>
+<tr><th scope="row">Secondary · M</th><td class="have">✓</td><td class="miss">fehlt</td><td class="miss">fehlt</td><td class="miss">fehlt</td></tr></tbody></table></div>
+<div class="note">Dazu: 1 kaputter Name, „Inactive“ vermutlich gleich „Disabled“, Fokus fehlt ganz.</div></figure>
+</div></div>
+
+<p>Kopiere die Namen der Varianten aus deinem Component Set, einen pro Zeile (in Figma: alle Varianten auswählen, in der Ebenenliste stehen die Namen; oder per Plugin/REST-API exportieren). Das Tool zeigt fehlende und doppelte Kombinationen, kaputte Namen, abweichende Schreibweisen und fehlende Zustände. Alles bleibt in deinem Browser.</p>
+
+<label for="src">Variantennamen</label>
+<textarea id="src" spellcheck="false" placeholder="Type=Primary, Size=M, State=Default"></textarea>
+<label for="skip" style="margin-top:12px">Bewusst weggelassen <span style="font-weight:400;color:var(--muted)">(optional, eine Regel pro Zeile; jede Kombination, die alle genannten Paare enthält, zählt nicht als Lücke)</span></label>
+<textarea id="skip" spellcheck="false" placeholder="Type=Ghost, State=Pressed"></textarea>
+<div class="row">
+  <button class="primary" id="run">Prüfen</button>
+  <button id="sample">Beispiel laden</button>
+  <span id="msg" role="alert" class="err"></span>
+</div>
+
+<section id="out" hidden>
+<h2 id="outTitle" tabindex="-1">Ergebnis</h2>
+<div class="stats" id="stats"></div>
+
+<h2>Befunde</h2>
+<div class="card"><ul class="findings" id="findings"></ul></div>
+
+<h2>Matrix</h2>
+<div class="row" style="margin:0 0 8px"><label for="colProp">Spalten</label><select id="colProp"></select></div>
+<div class="legend"><span><i style="background:var(--ok-bg)"></i>vorhanden</span><span><i style="background:var(--bad-bg)"></i>fehlt oder doppelt</span><span><i style="background:var(--skip-bg)"></i>bewusst weggelassen</span></div>
+<div class="wrap"><table class="matrix" id="matrix"></table></div>
+
+<h2>Fehlende Varianten als Namen</h2>
+<p>So benannt, wie Figma sie erwartet. Zum Abhaken oder für ein Skript, das die Varianten anlegt.</p>
+<div class="card">
+<pre class="code" id="code" tabindex="0" aria-label="Fehlende Variantennamen"></pre>
+<div class="row"><button class="primary" id="copy">Kopieren</button><span id="copyMsg" role="status"></span></div>
+</div>
+</section>
+
+<footer>Tool 006 / 09.12.2026. Rechenweg: Erwartet wird jede Kombination aller vorkommenden Werte (kartesisches Produkt), abzüglich der Regeln unter „Bewusst weggelassen“. Werte, die sich nur in Groß- und Kleinschreibung oder Leerzeichen unterscheiden, werden zur häufigsten Schreibweise zusammengelegt und gemeldet. Synonyme (z. B. Inactive/Disabled, Active/Pressed) werden nur gemeldet, nicht zusammengelegt. Die Zustandsliste folgt gängigen Checklisten (Standard, Hover, Gedrückt, Fokus, Deaktiviert); nicht jede Komponente braucht alle.</footer>
+</main>
+<script>
+// CORE-START (reine Funktionen, ohne DOM; später unverändert in ein Figma-Plugin übertragbar)
+const STATE_PROP=/^(state|status|zustand|interaction|interaktion)$/i;
+const SYN=[['disabled','inactive','deaktiviert','inaktiv'],['pressed','active','gedrückt','down'],['default','rest','enabled','normal','idle','standard'],['focus','focused','focus-visible','fokus'],['hover','hovered','over']];
+const CHECK=[{key:'default',label:'Standard'},{key:'hover',label:'Hover'},{key:'pressed',label:'Gedrückt'},{key:'focus',label:'Fokus'},{key:'disabled',label:'Deaktiviert'}];
+const norm=s=>String(s).trim().replace(/\s+/g,' ').toLowerCase();
+function synKey(v){const n=norm(v);for(const g of SYN)if(g.includes(n))return g[0];return null;}
+function parseName(line){
+  const parts=line.split(',').map(s=>s.trim()).filter(Boolean);
+  const pairs=[],bad=[];
+  for(const p of parts){const i=p.indexOf('=');if(i<1||i===p.length-1){bad.push(p);continue;}pairs.push([p.slice(0,i).trim(),p.slice(i+1).trim()]);}
+  return{pairs,bad};
+}
+function analyze(text,skipText){
+  const lines=String(text).split(/\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')&&!l.startsWith('//'));
+  const findings=[];const variants=[];const invalid=[];
+  // 1. lesen
+  for(const line of lines){const{pairs,bad}=parseName(line);
+    if(bad.length||!pairs.length){invalid.push({line,reason:pairs.length?'Teil ohne „Eigenschaft=Wert“: '+bad.join(', '):'nur Werte, keine Eigenschaftsnamen'});continue;}
+    const seen=new Set();let dupProp=null;for(const[k]of pairs){const n=norm(k);if(seen.has(n))dupProp=k;seen.add(n);}
+    if(dupProp){invalid.push({line,reason:'Eigenschaft „'+dupProp+'“ doppelt'});continue;}
+    variants.push({line,pairs});}
+  // 2. Eigenschaften: Schreibweise vereinheitlichen
+  const propCount=new Map();for(const v of variants)for(const[k]of v.pairs){const n=norm(k);if(!propCount.has(n))propCount.set(n,new Map());const m=propCount.get(n);m.set(k,(m.get(k)||0)+1);}
+  const propName=new Map();for(const[n,m]of propCount){const best=[...m.entries()].sort((a,b)=>b[1]-a[1])[0][0];propName.set(n,best);if(m.size>1)findings.push({lvl:'warn',kind:'Schreibweise',text:'Eigenschaft unterschiedlich geschrieben: '+[...m.keys()].map(q).join(', ')+' → einheitlich '+q(best)});}
+  const props=[...propName.values()];
+  // Varianten, denen Eigenschaften fehlen
+  const full=[];for(const v of variants){const have=new Set(v.pairs.map(([k])=>norm(k)));const miss=props.filter(p=>!have.has(norm(p)));
+    if(miss.length){invalid.push({line:v.line,reason:'Eigenschaft fehlt: '+miss.join(', ')});continue;}full.push(v);}
+  // 3. Werte vereinheitlichen
+  const valCount=new Map(props.map(p=>[p,new Map()]));
+  for(const v of full)for(const[k,val]of v.pairs){const p=propName.get(norm(k));const m=valCount.get(p);const n=norm(val);if(!m.has(n))m.set(n,new Map());const mm=m.get(n);mm.set(val,(mm.get(val)||0)+1);}
+  const values={};const canon={};
+  for(const p of props){values[p]=[];canon[p]=new Map();
+    for(const[n,mm]of valCount.get(p)){const best=[...mm.entries()].sort((a,b)=>b[1]-a[1])[0][0];canon[p].set(n,best);values[p].push(best);
+      if(mm.size>1)findings.push({lvl:'warn',kind:'Schreibweise',text:p+': '+[...mm.keys()].map(q).join(', ')+' sind in Figma verschiedene Werte → einheitlich '+q(best)});}
+    const bySyn=new Map();for(const v of values[p]){const s=synKey(v);if(!s)continue;if(!bySyn.has(s))bySyn.set(s,[]);bySyn.get(s).push(v);}
+    for(const[,vs]of bySyn)if(vs.length>1)findings.push({lvl:'warn',kind:'Doppelt gemeint',text:p+': '+vs.map(q).join(' und ')+' meinen vermutlich dasselbe'});}
+  // 4. Kombinationen zählen
+  const keyOf=combo=>props.map(p=>combo[p]).join('\u0001');
+  const have=new Map();
+  for(const v of full){const c={};for(const[k,val]of v.pairs){const p=propName.get(norm(k));c[p]=canon[p].get(norm(val));}const key=keyOf(c);if(!have.has(key))have.set(key,{combo:c,lines:[]});have.get(key).lines.push(v.line);}
+  const dups=[...have.values()].filter(h=>h.lines.length>1);
+  for(const d of dups)findings.push({lvl:'bad',kind:'Doppelt',text:d.lines.length+'× dieselbe Kombination '+q(toName(props,d.combo))+(new Set(d.lines).size>1?' (Schreibweisen: '+[...new Set(d.lines)].map(q).join(', ')+')':''),});
+  // 5. Regeln „bewusst weggelassen“
+  const rules=[];for(const l of String(skipText||'').split(/\n/).map(s=>s.trim()).filter(Boolean)){const{pairs,bad}=parseName(l);
+    if(bad.length||!pairs.length){findings.push({lvl:'warn',kind:'Regel',text:'Regel nicht lesbar: '+q(l)});continue;}
+    const r=[];let ok=true;for(const[k,val]of pairs){const p=propName.get(norm(k));if(!p){ok=false;findings.push({lvl:'warn',kind:'Regel',text:'Regel '+q(l)+': Eigenschaft „'+k+'“ gibt es nicht'});break;}r.push([p,canon[p].get(norm(val))||val]);}
+    if(ok)rules.push(r);}
+  const skipped=c=>rules.some(r=>r.every(([p,v])=>norm(c[p])===norm(v)));
+  // 6. Erwartete Kombinationen
+  let all=[{}];for(const p of props){const next=[];for(const c of all)for(const v of values[p])next.push({...c,[p]:v});all=next;}
+  if(!props.length)all=[];
+  const cells=all.map(c=>{const h=have.get(keyOf(c));return{combo:c,status:h?(h.lines.length>1?'dup':'have'):(skipped(c)?'skip':'miss'),count:h?h.lines.length:0};});
+  const missing=cells.filter(c=>c.status==='miss');
+  const expected=cells.filter(c=>c.status!=='skip').length;
+  const covered=cells.filter(c=>c.status==='have'||c.status==='dup').length;
+  // 7. Zustände prüfen
+  const stateProp=props.find(p=>STATE_PROP.test(p))||props.find(p=>values[p].filter(v=>synKey(v)).length>=2)||null;
+  let stateCheck=null;
+  if(stateProp){const keys=new Set(values[stateProp].map(synKey).filter(Boolean));
+    stateCheck=CHECK.map(c=>({...c,ok:keys.has(c.key)}));
+    const absent=stateCheck.filter(c=>!c.ok);
+    if(absent.length)findings.push({lvl:absent.some(c=>c.key==='focus')?'bad':'warn',kind:'Zustand',text:'In „'+stateProp+'“ fehlen: '+absent.map(c=>c.label).join(', ')+(absent.some(c=>c.key==='focus')?'. Fokus ist der Zustand, den Tastaturnutzer brauchen.':'')});
+    // Zustände, die gleichzeitig auftreten können, aber in einer Eigenschaft stecken
+    const mixed=values[stateProp].filter(v=>/^(error|fehler|invalid|success|selected|checked|ausgewählt|readonly|read-only|schreibgeschützt)$/i.test(norm(v)));
+    if(mixed.length)findings.push({lvl:'warn',kind:'Kombination',text:'„'+stateProp+'“ enthält '+mixed.map(q).join(', ')+'. Damit lässt sich z. B. „'+mixed[0]+' + Hover“ oder „'+mixed[0]+' + Fokus“ nicht abbilden. Eigene Eigenschaft erwägen (z. B. Validation, Selected=true/false).'});
+  }else if(props.length)findings.push({lvl:'warn',kind:'Zustand',text:'Keine Zustands-Eigenschaft gefunden (State, Status …). Hover, Fokus und Deaktiviert fehlen womöglich ganz.'});
+  for(const i of invalid)findings.unshift({lvl:'bad',kind:'Kaputter Name',text:q(i.line)+': '+i.reason});
+  if(missing.length)findings.push({lvl:'bad',kind:'Lücke',text:missing.length+' Kombination'+(missing.length===1?'':'en')+' fehl'+(missing.length===1?'t':'en')+' (Liste unten)'});
+  return{props,values,cells,missing:missing.map(c=>toName(props,c.combo)),expected,covered,dups:dups.length,invalid,findings,stateProp,stateCheck,rules:rules.length,lines:lines.length};
+}
+function toName(props,c){return props.map(p=>p+'='+c[p]).join(', ');}
+function q(s){return '„'+s+'“';}
+// CORE-END
+const SAMPLE=`Type=Primary, Size=M, State=Default
+Type=Primary, Size=M, State=Hover
+Type=Primary, Size=M, State=hover
+Type=Primary, Size=M, State=Pressed
+Type=Primary, Size=M, State=Disabled
+Type=Primary, Size=S, State=Default
+Type=Primary, Size=S, State=Hover
+Type=Primary, Size=S, State=Disabled
+Type=Secondary, Size=M, State=Default
+Type=Secondary, Size=M, State=Hover
+Secondary, M, Pressed
+Type=Secondary, Size=M, State=Inactive
+Type=Secondary, Size=S, State=Default
+Type=Secondary, Size=S, State=Hover
+Type=Secondary, Size=S, State=Pressed
+Type=Ghost, Size=M, State=Default
+Type=Ghost, Size=M, State=Hover
+Type=Ghost, Size=S, State=Default
+Type=Ghost, Size=S, State=Hover`;
+const SAMPLE_SKIP=`Type=Ghost, State=Pressed`;
+const $=s=>document.querySelector(s);
+let last=null;
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function renderMatrix(){
+  const d=last,col=$('#colProp').value;const rowProps=d.props.filter(p=>p!==col);
+  const rowsMap=new Map();for(const c of d.cells){const rk=rowProps.map(p=>c.combo[p]).join(' · ')||'—';if(!rowsMap.has(rk))rowsMap.set(rk,new Map());rowsMap.get(rk).set(c.combo[col],c);}
+  const label={have:'✓',miss:'fehlt',skip:'–'};
+  $('#matrix').innerHTML='<thead><tr><th scope="col">'+esc(rowProps.join(' · ')||'')+'</th>'+d.values[col].map(v=>'<th scope="col">'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+
+    [...rowsMap].map(([rk,m])=>'<tr><th scope="row">'+esc(rk)+'</th>'+d.values[col].map(v=>{const c=m.get(v);const t=c.status==='dup'?'×'+c.count:label[c.status];
+      const aria={have:'vorhanden',miss:'fehlt',skip:'bewusst weggelassen',dup:c.count+' mal vorhanden'}[c.status];
+      return '<td class="'+c.status+'" title="'+esc(toName(d.props,c.combo))+'" aria-label="'+esc(v)+': '+aria+'">'+t+'</td>';}).join('')+'</tr>').join('')+'</tbody>';
+}
+function render(){
+  const d=last;const pct=d.expected?Math.round(d.covered/d.expected*100):0;
+  $('#stats').innerHTML=[
+    ['Abdeckung',pct+' %',d.covered+' von '+d.expected+' Kombinationen'],
+    ['Fehlen',d.missing.length,d.rules?d.rules+' Regel(n) zum Weglassen aktiv':'keine Regel zum Weglassen'],
+    ['Doppelt',d.dups,'gleiche Kombination mehrfach'],
+    ['Kaputte Namen',d.invalid.length,'von '+d.lines+' Zeilen']
+  ].map(([t,v,s])=>'<div class="card"><p>'+t+'</p><p class="score">'+v+'</p><p>'+s+'</p></div>').join('');
+  const order={bad:0,warn:1};const f=[...d.findings].sort((a,b)=>order[a.lvl]-order[b.lvl]);
+  $('#findings').innerHTML=f.length?f.map(x=>'<li><span class="tag '+x.lvl+'">'+esc(x.kind)+'</span>'+esc(x.text)+'</li>').join(''):'<li class="ok">Keine Auffälligkeiten. Alle Kombinationen sind da.</li>';
+  if(d.stateCheck)$('#findings').insertAdjacentHTML('beforeend','<li>Zustände in „'+esc(d.stateProp)+'“: '+d.stateCheck.map(c=>'<span class="'+(c.ok?'ok':'bad')+'">'+(c.ok?'✓ ':'✗ ')+c.label+'</span>').join(' · ')+'</li>');
+  const prev=$('#colProp').value;
+  $('#colProp').innerHTML=d.props.map(p=>'<option>'+esc(p)+'</option>').join('');
+  $('#colProp').value=d.props.includes(prev)?prev:(d.stateProp||d.props[d.props.length-1]);
+  renderMatrix();
+  $('#code').textContent=d.missing.length?d.missing.join('\n'):'Keine fehlenden Kombinationen.';$('#copyMsg').textContent='';
+}
+function run(focus){
+  $('#msg').textContent='';
+  const d=analyze($('#src').value,$('#skip').value);
+  if(!d.props.length){$('#out').hidden=true;$('#msg').textContent=d.lines?'Keine lesbare Variante gefunden. Format: Eigenschaft=Wert, Eigenschaft=Wert':'Bitte Variantennamen eintragen.';return;}
+  last=d;$('#out').hidden=false;render();if(focus)$('#outTitle').focus();
+}
+$('#run').onclick=()=>run(true);
+$('#sample').onclick=()=>{$('#src').value=SAMPLE;$('#skip').value=SAMPLE_SKIP;run(true);};
+$('#colProp').onchange=renderMatrix;
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#code').textContent);$('#copyMsg').textContent='Kopiert.';}catch{$('#copyMsg').textContent='Kopieren nicht möglich, bitte von Hand markieren.';}};
+if(new URLSearchParams(location.search).has('beispiel')){$('#src').value=SAMPLE;$('#skip').value=SAMPLE_SKIP;run(false);}
+</script>
+</body>
+</html>

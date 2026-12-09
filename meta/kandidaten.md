@@ -13,3 +13,9 @@ Entscheidet der Mensch. Je Eintrag: Weg, Lücke, nächster Schritt.
 - **Technik:** Kernlogik aus Tool 004 ist reine Funktion. Offen ist, woher das Plugin den alten Stand bekommt: selbst beim letzten Publish in pluginData ablegen wäre der sichere Weg (Forum 52411 meldet veraltete Library-Daten aus der API).
 - **Monetarisierung:** frei für eine Sammlung, Pro für alle Sammlungen, Modi und Export in die Publish-Beschreibung.
 - **Nächster Schritt:** Wettbewerb in figma.com/community prüfen („variables changelog“, „library diff“), dann Prototyp mit Schnappschuss in pluginData.
+
+## 006 Varianten-Lückenfinder → Figma-Plugin „Varianten-Check“
+- **Lücke:** Plugins für Instanzen mit gelöschter Variante (Missing Components) und zum Erzeugen aller Kombinationen (Instancer) gibt es; einen Bericht über Lücken, Doppelte, kaputte Namen, Schreibweisen und fehlende Zustände im Component Set selbst habe ich nicht gefunden (eine Suche, nicht erschöpfend).
+- **Technik:** `ComponentSetNode.componentPropertyDefinitions` und `variantProperties` je Variante; kaputte Namen erkennt man am Layernamen. Kernlogik `analyze()` aus Tool 006 ist reine Funktion und braucht nur die Namen.
+- **Monetarisierung:** frei für ein Set, Pro für ganze Dateien/Libraries, gespeicherte Ausnahme-Regeln und Platzhalter-Varianten anlegen.
+- **Nächster Schritt:** figma.com/community nach „variant audit“, „missing variants“ durchsuchen; dann Prototyp, der das ausgewählte Set prüft.
