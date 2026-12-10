@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radien-Paarprüfer</title>
+<meta name="claude:search" content="Browser-Werkzeug für Designsysteme: prüft, ob die eigene Radius-Skala für jede Kombination aus Eckenradius und Innenabstand den passenden Innenradius enthält. Zeigt eine farbige Matrix, eine Formvorschau verschachtelter Rechtecke und erzeugt CSS mit calc(), Paar-Tokens oder Token-JSON.">
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--border:#d9d9d4;--text:#1a1a1a;--muted:#5e5e5a;--accent:#2457c5;--on-accent:#fff;--ok:#1d7a3a;--warn:#8a4b00;--bad:#b3261e;--ok-bg:#e6f3ea;--warn-bg:#fdf1dc;--bad-bg:#fbe9e7;--shape-out:#c9d6f2;--shape-in:#2457c5;--r:4px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80;--ok-bg:#1f3326;--warn-bg:#372c18;--bad-bg:#3a2321;--shape-out:#33405e;--shape-in:#7fa4ff}}
+:root[data-theme="dark"]{--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80;--ok-bg:#1f3326;--warn-bg:#372c18;--bad-bg:#3a2321;--shape-out:#33405e;--shape-in:#7fa4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}p{margin:0 0 12px;color:var(--muted)}a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.problem{margin:16px 0 24px}.problem h2{margin:0 0 8px;font-size:15px}.problem ul{margin:0 0 8px;padding-left:18px}.problem li{margin:4px 0}.problem small{color:var(--muted)}
+.explain{margin:0 0 24px}.explain h2{font-size:15px;margin:0 0 4px}
+.ba{display:grid;gap:12px;grid-template-columns:1fr 1fr}@media (max-width:640px){.ba{grid-template-columns:1fr}}
+.ba figure{margin:0;border:1px solid var(--border);border-radius:var(--r);padding:12px;background:var(--bg);min-width:0}
+.ba figcaption{font-size:13px;font-weight:600;margin-bottom:8px}.ba figcaption.bad{color:var(--bad)}.ba figcaption.good{color:var(--ok)}
+.ba .note{font-size:13px;color:var(--muted);margin-top:8px}
+.nest{background:var(--shape-out);display:inline-block;vertical-align:top}
+.nest>div{background:var(--shape-in);width:100%;height:100%}
+.nest-wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.nest-wrap figure{margin:0}.nest-wrap figcaption{font-size:12px;color:var(--muted);margin-top:4px;max-width:150px}
+.grid3{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+label{display:block;font-weight:600;margin-bottom:4px}label small{font-weight:400;color:var(--muted)}
+textarea,input[type=number]{width:100%;font:13px/1.5 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+textarea{min-height:150px;resize:vertical}input[type=number]{width:90px}
+button{font:inherit;padding:6px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{max-width:100%;font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin-top:12px}.row label{margin:0}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}th{color:var(--muted);font-weight:600}
+table.matrix th,table.matrix td{border:1px solid var(--border);text-align:center;padding:0}
+table.matrix th{padding:6px 8px;white-space:nowrap}
+table.matrix td button{display:block;width:100%;min-width:74px;border:0;border-radius:0;background:transparent;color:inherit;padding:6px;font-size:12px;line-height:1.3}
+table.matrix td button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-3px}
+td.exact{background:var(--ok-bg);color:var(--ok)}td.near{background:var(--warn-bg);color:var(--warn)}td.off{background:var(--bad-bg);color:var(--bad)}td.flat{color:var(--muted)}
+td b{display:block;font-size:14px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0}.legend span{display:inline-flex;gap:4px;align-items:center}.legend i{display:inline-block;width:14px;height:14px;border:1px solid var(--border)}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.stats .card{padding:12px}.stats p{margin:0;font-size:13px}.stats p.score{font-size:28px;line-height:1.2;font-weight:700;color:var(--text)}
+.findings{list-style:none;padding:0;margin:0}.findings li{padding:8px 0;border-bottom:1px solid var(--border)}.findings li:last-child{border:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:2px;margin-right:6px;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+code,.m{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+pre.code{margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--border);padding:8px;border-radius:2px;max-height:340px;overflow:auto}
+.err{color:var(--bad)}h2:focus{outline:none}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../index.html">← Alle Tools</a></p>
+<h1>Radien-Paarprüfer</h1>
+<div class="card problem"><h2>Welches Problem es löst</h2><ul>
+<li>Bekommt ein Element in einer Karte denselben Eckenradius wie die Karte, sieht die Ecke schief aus: Der Rand ist an der Rundung dicker als an den Seiten. Richtig wäre innen = außen − Abstand. Offen bleibt, ob man dafür eigene Tokens anlegt oder rechnet. <a href="https://cloudfour.com/thinks/the-math-behind-nesting-rounded-corners/">Cloud Four (Paul Hebert)</a>, <a href="https://dev.to/sgbp/the-concentric-border-radius-rule-why-nested-rounded-corners-look-slightly-wrong-3hog">DEV (Daniel Cheong)</a></li>
+<li>CSS kann das noch nicht von selbst; der Vorschlag für einen passenden Wert ist seit 2022 offen und wurde rund 200-mal mit Reaktionen unterstützt. <a href="https://github.com/w3c/csswg-drafts/issues/7707">csswg-drafts #7707</a></li>
+<li>In Figma erben verschachtelte Ebenen keinen Radius; Leute stellen ihn bei jeder Ebene von Hand ein. <a href="https://forum.figma.com/suggest-a-feature-11/cascade-corner-radius-setting-to-nested-layers-components-32722">Figma-Forum 32722</a></li>
+</ul><small>Gelesen am 10.12.2026, Quellen in meta/probleme.md. Für einzelne Ebenen in Figma gibt es Plugins (z. B. Nested Corners); dieses Tool prüft stattdessen die ganze Skala.</small></div>
+
+<div class="card explain"><h2>So sieht das Problem aus</h2>
+<p>Ein Designsystem hat eine feste Liste von Eckenradien und eine feste Liste von Abständen. Steckt man ein rundes Element mit Abstand in ein anderes, braucht das innere einen kleineren Radius. Oft gibt es genau diesen Wert in der Liste nicht, und dann nimmt man einfach denselben. Das Tool zeigt für jede Kombination, ob die Liste einen passenden Wert hat.</p>
+<div class="ba">
+<figure><figcaption class="bad">Vorher: innen derselbe Radius (16 in 16, Abstand 8)</figcaption>
+<div class="nest-wrap"><div class="nest" style="width:150px;height:96px;padding:8px;border-radius:16px"><div style="border-radius:16px"></div></div></div>
+<div class="note">Der helle Rand wird an den Ecken breiter. Wirkt „aufgeblasen“.</div></figure>
+<figure><figcaption class="good">Nachher: innen 16 − 8 = 8, liegt auf der Skala</figcaption>
+<div class="nest-wrap"><div class="nest" style="width:150px;height:96px;padding:8px;border-radius:16px"><div style="border-radius:8px"></div></div></div>
+<div class="note">Gleich breiter Rand rundherum. Das Tool zeigt, ob deine Skala diesen Wert hat.</div></figure>
+</div></div>
+
+<p>Trage deine Radien und Abstände ein, eine Stufe pro Zeile als <code>Name: Wert</code> (Pixel). „full“ oder 9999 gilt als Pille und wird übersprungen. Optional: die Paare, die in deinen Komponenten wirklich vorkommen. Alles bleibt in deinem Browser.</p>
+<div class="grid3">
+<div><label for="radii">Radien</label><textarea id="radii" spellcheck="false" placeholder="sm: 4&#10;md: 8"></textarea></div>
+<div><label for="spaces">Abstände (Innenabstand)</label><textarea id="spaces" spellcheck="false" placeholder="space-1: 4&#10;space-2: 8"></textarea></div>
+<div><label for="pairs">Genutzte Paare <small>(optional: Name: Radius, Abstand)</small></label><textarea id="pairs" spellcheck="false" placeholder="Karte: lg, space-2"></textarea></div>
+</div>
+<div class="row">
+  <label for="border">Randbreite außen (px)</label><input type="number" id="border" min="0" step="0.5" value="0">
+  <label for="tol">Toleranz (px)</label><input type="number" id="tol" min="0" step="0.5" value="1">
+</div>
+<div class="row">
+  <button class="primary" id="run">Prüfen</button>
+  <button id="sample">Beispiel laden</button>
+  <span id="msg" role="alert" class="err"></span>
+</div>
+
+<section id="out" hidden>
+<h2 id="outTitle" tabindex="-1">Ergebnis</h2>
+<div class="stats" id="stats"></div>
+
+<h2>Matrix: außen × Abstand → innen</h2>
+<p>Jede Zelle: der ideale Innenradius, darunter die nächste Stufe deiner Skala und die Abweichung. Zelle anklicken zeigt die Formen.</p>
+<div class="legend"><span><i style="background:var(--ok-bg)"></i>passt genau</span><span><i style="background:var(--warn-bg)"></i>innerhalb der Toleranz</span><span><i style="background:var(--bad-bg)"></i>keine passende Stufe</span><span><i></i>innen eckig (0)</span></div>
+<div class="wrap"><table class="matrix" id="matrix"></table></div>
+
+<div class="card" style="margin-top:12px" aria-live="polite" id="preview"></div>
+
+<h2 id="usedTitle" hidden>Deine Paare</h2>
+<div class="wrap" id="usedWrap" hidden><table id="used"></table></div>
+
+<h2>Befunde</h2>
+<div class="card"><ul class="findings" id="findings"></ul></div>
+
+<h2>Code</h2>
+<div class="row" style="margin:0 0 8px"><label for="mode">Art</label><select id="mode">
+<option value="calc">CSS: innen berechnen (ein Token, Rest per calc)</option>
+<option value="pairs">CSS: feste Paar-Tokens</option>
+<option value="dtcg">Token-JSON (DTCG)</option></select></div>
+<div class="card"><pre class="code" id="code" tabindex="0" aria-label="Erzeugter Code"></pre>
+<div class="row"><button class="primary" id="copy">Kopieren</button><span id="copyMsg" role="status"></span></div></div>
+</section>
+
+<footer>Tool 007 / 10.12.2026. Rechenweg: innen = max(0, außen − Abstand − Randbreite), nach Cloud Four und DEV. Annahmen: gleicher Abstand auf allen Seiten, Radius kleiner als die halbe kürzeste Seite (sonst verkleinert der Browser alle Ecken und die Rechnung stimmt nicht mehr), Ecken als Kreise. Bei ungleichen Abständen bräuchte man elliptische Radien; das prüft das Tool nicht. Der Wert 0 (eckig) zählt immer als vorhanden.</footer>
+</main>
+<script>
+// CORE-START (reine Funktionen, ohne DOM; später unverändert in ein Figma-Plugin übertragbar)
+const PILL=1000;
+function parseScale(text){
+  const out=[],errors=[];
+  for(const raw of String(text).split(/\n/)){
+    const line=raw.trim();if(!line||line.startsWith('#')||line.startsWith('//'))continue;
+    const m=line.match(/^["']?([^:=\s"']+)["']?\s*[:=\s]\s*["']?(full|pill|\d+(?:[.,]\d+)?)\s*(px)?["']?[,;]?$/i);
+    if(!m){errors.push(line);continue;}
+    const v=/^(full|pill)$/i.test(m[2])?Infinity:parseFloat(m[2].replace(',','.'));
+    out.push({name:m[1],value:v>=PILL?Infinity:v});
+  }
+  return{items:out,errors};
+}
+function nearest(radii,ideal){
+  const cands=[{name:'0',value:0,implicit:true},...radii.filter(r=>isFinite(r.value)&&r.value>0)];
+  let best=null;
+  for(const c of cands){const d=c.value-ideal;if(!best||Math.abs(d)<Math.abs(best.diff)-1e-9||(Math.abs(Math.abs(d)-Math.abs(best.diff))<1e-9&&d<best.diff))best={token:c,diff:d};}
+  const zero=radii.find(r=>r.value===0);if(best.token.implicit&&zero)best.token=zero;
+  return best;
+}
+function cell(radii,outer,space,border,tol){
+  const raw=outer.value-space.value-border;const ideal=Math.max(0,raw);
+  const n=nearest(radii,ideal);const ad=Math.abs(n.diff);
+  const status=ideal===0?'flat':ad<1e-9?'exact':ad<=tol+1e-9?'near':'off';
+  return{outer,space,ideal,raw,match:n.token,diff:+n.diff.toFixed(2),status};
+}
+function analyze(radii,spaces,border=0,tol=1,pairs=[]){
+  const outers=radii.filter(r=>isFinite(r.value)&&r.value>0).sort((a,b)=>a.value-b.value);
+  const sp=spaces.filter(s=>isFinite(s.value)&&s.value>0).sort((a,b)=>a.value-b.value);
+  const rows=outers.map(o=>sp.map(s=>cell(radii,o,s,border,tol)));
+  const all=rows.flat();const count=k=>all.filter(c=>c.status===k).length;
+  const missing=new Map();
+  for(const c of all)if(c.status==='off'){const k=+c.ideal.toFixed(2);missing.set(k,(missing.get(k)||[]).concat(c.outer.name+' + '+c.space.name));}
+  const suggestions=[...missing.entries()].map(([value,list])=>({value,list})).sort((a,b)=>b.list.length-a.list.length||a.value-b.value);
+  const used=[];
+  for(const p of pairs){
+    const o=radii.find(r=>r.name===p.radius),s=spaces.find(x=>x.name===p.space);
+    if(!o||!s){used.push({...p,error:!o?'Radius „'+p.radius+'“ nicht in der Skala':'Abstand „'+p.space+'“ nicht in der Skala'});continue;}
+    if(!isFinite(o.value)){used.push({...p,pill:true});continue;}
+    used.push({...p,result:cell(radii,o,s,border,tol)});
+  }
+  return{outers,spaces:sp,rows,total:all.length,exact:count('exact'),near:count('near'),off:count('off'),flat:count('flat'),suggestions,used};
+}
+function parsePairs(text){
+  const out=[],errors=[];
+  for(const raw of String(text).split(/\n/)){
+    const line=raw.trim();if(!line||line.startsWith('#'))continue;
+    const m=line.match(/^(.+?):\s*([^,\s]+)\s*[,/+]\s*([^,\s]+)\s*$/);
+    if(!m){errors.push(line);continue;}
+    out.push({label:m[1].trim(),radius:m[2],space:m[3]});
+  }
+  return{items:out,errors};
+}
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const px=v=>(+v.toFixed(2))+'px';
+function makeCode(mode,d,radii,spaces,border){
+  const list=d.used.filter(u=>u.result).map(u=>u.result);
+  const cells=list.length?list:d.rows.flat().filter(c=>c.status!=='flat');
+  const head=list.length?'deine genutzten Paare':'alle Paare mit Innenradius > 0';
+  if(mode==='calc'){
+    const L=['/* Skalen */',':root {'];
+    for(const r of radii)L.push('  --radius-'+slug(r.name)+': '+(isFinite(r.value)?px(r.value):'9999px')+';');
+    for(const s of spaces)L.push('  --'+(/^space/i.test(s.name)?'':'space-')+slug(s.name)+': '+px(s.value)+';');
+    L.push('}','','/* Innen = außen − Abstand'+(border?' − Rand':'')+', nie unter 0. Wichtig: 0px, nicht 0 (sonst ungültig). */','.nested {','  --outer-radius: var(--radius-'+slug(d.outers[d.outers.length-1]?.name||'md')+');','  --outer-padding: var(--'+(/^space/i.test(d.spaces[0]?.name||'')?'':'space-')+slug(d.spaces[0]?.name||'space-2')+');','  border-radius: var(--outer-radius);','  padding: var(--outer-padding);','}','.nested > * {','  border-radius: max(0px, calc(var(--outer-radius) - var(--outer-padding)'+(border?' - '+px(border):'')+'));','}');
+    return L.join('\n');
+  }
+  if(mode==='pairs'){
+    const L=['/* Feste Paar-Tokens für '+head+'. Genau passende verweisen auf die Skala, der Rest ist ein eigener Wert. */',':root {'];
+    for(const c of cells){const n='--radius-inner-'+slug(c.outer.name)+'-'+slug(c.space.name);
+      L.push('  '+n+': '+(c.status==='exact'||c.status==='flat'?(c.match.implicit?'0':'var(--radius-'+slug(c.match.name)+')'):px(c.ideal))+';'+(c.status==='off'?' /* nicht auf der Skala, nächste Stufe '+c.match.name+' */':c.status==='near'?' /* fast '+c.match.name+' ('+(c.diff>0?'+':'')+c.diff+') */':''));}
+    L.push('}');return L.join('\n');
+  }
+  const obj={radius:{inner:{}}};
+  for(const c of cells){const k=slug(c.outer.name)+'-'+slug(c.space.name);
+    obj.radius.inner[k]={$type:'dimension',$value:c.status==='exact'&&!c.match.implicit?'{radius.'+c.match.name+'}':{value:+c.ideal.toFixed(2),unit:'px'},$description:'innen in '+c.outer.name+' mit '+c.space.name+(c.status==='off'?' (nicht auf der Skala)':'')};}
+  return JSON.stringify(obj,null,2);
+}
+// CORE-END
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SAMPLE_R='none: 0\nxs: 2\nsm: 4\nmd: 6\nlg: 10\nxl: 14\n2xl: 20\nfull: 9999';
+const SAMPLE_S='space-1: 4\nspace-2: 8\nspace-3: 12\nspace-4: 16\nspace-5: 24';
+const SAMPLE_P='Karte mit Bild: xl, space-2\nDialog mit Eingabefeld: 2xl, space-3\nChip in Werkzeugleiste: lg, space-1\nKachel mit Knopf: md, space-3\nSuchfeld mit Knopf: xl, space-1\nModul mit Karte: 2xl, space-2\nPille mit Avatar: full, space-1';
+let last=null,sel=null;
+const statusText={exact:'passt genau',near:'innerhalb der Toleranz',off:'keine passende Stufe',flat:'innen eckig'};
+function shapes(c){
+  const W=150,H=96,p=c.space.value,R=c.outer.value,b=+$('#border').value||0;
+  const box=(inner,cap)=>'<figure><div class="nest" style="width:'+W+'px;height:'+H+'px;padding:'+p+'px;border-radius:'+R+'px;'+(b?'border:'+b+'px solid var(--muted);':'')+'"><div style="border-radius:'+inner+'px"></div></div><figcaption>'+cap+'</figcaption></figure>';
+  return '<p style="margin:0 0 8px;color:var(--text)"><b>'+esc(c.outer.name)+'</b> ('+px(R)+') mit <b>'+esc(c.space.name)+'</b> ('+px(p)+'): ideal innen '+px(c.ideal)+(c.raw<0?' (rechnerisch '+px(c.raw)+', also eckig)':'')+'. '+statusText[c.status]+'.</p><div class="nest-wrap">'+
+    box(R,'Derselbe Radius ('+px(R)+')')+box(c.match.value,'Nächste Stufe '+esc(c.match.name)+' ('+px(c.match.value)+')')+box(c.ideal,'Ideal ('+px(c.ideal)+')')+'</div>';
+}
+function showCell(c,btn){sel=c;document.querySelectorAll('#matrix button[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed','false'));if(btn)btn.setAttribute('aria-pressed','true');$('#preview').innerHTML=shapes(c);}
+function run(focus=true){
+  $('#msg').textContent='';
+  const R=parseScale($('#radii').value),S=parseScale($('#spaces').value),P=parsePairs($('#pairs').value);
+  const errs=[...R.errors.map(e=>'Radius: '+e),...S.errors.map(e=>'Abstand: '+e),...P.errors.map(e=>'Paar: '+e)];
+  if(!R.items.some(r=>isFinite(r.value)&&r.value>0)||!S.items.some(s=>s.value>0)){$('#msg').textContent='Bitte mindestens einen Radius > 0 und einen Abstand eintragen.';$('#out').hidden=true;return;}
+  const border=Math.max(0,+$('#border').value||0),tol=Math.max(0,+$('#tol').value||0);
+  const d=analyze(R.items,S.items,border,tol,P.items);last={d,R:R.items,S:S.items,border};
+  const round=d.total-d.flat;const share=n=>round?Math.round(n/round*100)+' %':'–';
+  $('#stats').innerHTML=[['Paare mit Rundung innen',round+' von '+d.total],['passen genau',d.exact+' · '+share(d.exact)],['in Toleranz',d.near+' · '+share(d.near)],['ohne Stufe',d.off+' · '+share(d.off)],['innen eckig',d.flat]].map(([l,v])=>'<div class="card"><p class="score">'+v+'</p><p>'+l+'</p></div>').join('');
+  let h='<thead><tr><th scope="col">außen ↓ · Abstand →</th>'+d.spaces.map(s=>'<th scope="col">'+esc(s.name)+'<br><span class="m">'+px(s.value)+'</span></th>').join('')+'</tr></thead><tbody>';
+  d.rows.forEach((row,i)=>{h+='<tr><th scope="row">'+esc(d.outers[i].name)+' <span class="m">'+px(d.outers[i].value)+'</span></th>'+row.map((c,j)=>'<td class="'+c.status+'"><button data-i="'+i+'" data-j="'+j+'" aria-pressed="false" aria-label="'+esc(c.outer.name+' mit '+c.space.name+': ideal '+px(c.ideal)+', nächste Stufe '+c.match.name+', '+statusText[c.status])+'"><b>'+px(c.ideal)+'</b>'+(c.status==='flat'?'eckig':esc(c.match.name)+(c.status==='exact'?' ✓':' '+(c.diff>0?'+':'')+c.diff))+'</button></td>').join('')+'</tr>';});
+  $('#matrix').innerHTML=h+'</tbody>';
+  $('#matrix').onclick=e=>{const b=e.target.closest('button');if(b)showCell(d.rows[b.dataset.i][b.dataset.j],b);};
+  const first=d.used.find(u=>u.result)?.result||d.rows.flat().find(c=>c.status==='off')||d.rows[0][0];
+  const fi=d.rows.findIndex(r=>r.includes(first)),fj=fi>=0?d.rows[fi].indexOf(first):-1;
+  showCell(first,fi>=0?$('#matrix button[data-i="'+fi+'"][data-j="'+fj+'"]'):null);
+  const hasUsed=d.used.length>0;$('#usedTitle').hidden=$('#usedWrap').hidden=!hasUsed;
+  if(hasUsed)$('#used').innerHTML='<thead><tr><th>Komponente</th><th>Paar</th><th>ideal innen</th><th>Empfehlung</th></tr></thead><tbody>'+d.used.map(u=>{
+    if(u.error)return '<tr><td>'+esc(u.label)+'</td><td class="m">'+esc(u.radius+' + '+u.space)+'</td><td colspan="2" class="bad">'+esc(u.error)+'</td></tr>';
+    if(u.pill)return '<tr><td>'+esc(u.label)+'</td><td class="m">'+esc(u.radius+' + '+u.space)+'</td><td>Pille</td><td class="ok">innen ebenfalls Pille (full), passt immer</td></tr>';
+    const c=u.result,cls={exact:'ok',near:'warn',off:'bad',flat:'ok'}[c.status];
+    const rec=c.status==='exact'?'innen '+c.match.name:c.status==='flat'?'innen eckig (0), Abstand ist größer als der Radius':c.status==='near'?'innen '+c.match.name+' ('+(c.diff>0?'+':'')+c.diff+' px, fällt kaum auf)':'kein Wert auf der Skala; '+px(c.ideal)+' berechnen oder Abstand ändern';
+    return '<tr><td>'+esc(u.label)+'</td><td class="m">'+esc(u.radius+' + '+u.space)+'</td><td>'+px(c.ideal)+'</td><td class="'+cls+'">'+esc(rec)+'</td></tr>';}).join('')+'</tbody>';
+  const f=[];
+  if(errs.length)f.push(['bad','Nicht gelesen',errs.length+' Zeile(n): '+errs.map(esc).join(' · ')]);
+  if(d.suggestions.length){const top=d.suggestions.slice(0,3);f.push(['warn','Lücke in der Skala','Diese Werte fehlen am häufigsten: '+top.map(s=>'<b>'+px(s.value)+'</b> ('+s.list.length+' Paar'+(s.list.length>1?'e':'')+': '+esc(s.list.slice(0,4).join(', '))+(s.list.length>4?' …':'')+')').join('; ')+'. Entweder als Stufe ergänzen, mit calc() rechnen oder diese Paare im System vermeiden.']);}
+  const offUsed=d.used.filter(u=>u.result&&u.result.status==='off');
+  if(offUsed.length)f.push(['bad','Genutzte Paare ohne Stufe',offUsed.map(u=>esc(u.label)).join(', ')+'. Hier steht innen vermutlich derselbe Radius wie außen oder ein geschätzter Wert.']);
+  const eq=d.rows.flat().filter(c=>c.status!=='flat'&&Math.abs(c.match.value-c.outer.value)<1e-9);
+  if(eq.length)f.push(['warn','Innen gleich außen',eq.length+' Paar(e), bei denen die nächste Stufe der Außenradius selbst ist. Dann sieht man den Unterschied kaum, die Ecke wirkt aber trotzdem dicker.']);
+  if(d.off===0)f.push(['ok','Skala geht auf','Für jede Kombination gibt es eine Stufe innerhalb der Toleranz. Paar-Tokens mit Verweisen genügen.']);
+  else f.push(['ok','Entscheidung Tokens',d.off>d.total/3?'Viele Lücken: Rechnen per calc() ist hier einfacher als Paar-Tokens.':'Wenige Lücken: Feste Paar-Tokens sind übersichtlich, die Lücken bekommen eigene Werte.']);
+  if(border)f.push(['warn','Randbreite','Mit '+px(border)+' Rand außen ist alles um diesen Wert kleiner gerechnet.']);
+  $('#findings').innerHTML=f.map(([c,t,x])=>'<li><span class="tag '+c+'">'+t+'</span>'+x+'</li>').join('');
+  renderCode();$('#out').hidden=false;if(focus)$('#outTitle').focus();
+}
+function renderCode(){if(!last)return;$('#code').textContent=makeCode($('#mode').value,last.d,last.R,last.S,last.border);$('#copyMsg').textContent='';}
+$('#run').onclick=()=>run();
+$('#sample').onclick=()=>{$('#radii').value=SAMPLE_R;$('#spaces').value=SAMPLE_S;$('#pairs').value=SAMPLE_P;$('#border').value=0;$('#tol').value=1;run();};
+$('#mode').onchange=renderCode;
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#code').textContent);$('#copyMsg').textContent='Kopiert.';}catch{$('#copyMsg').textContent='Kopieren nicht möglich, bitte von Hand markieren.';}};
+if(new URLSearchParams(location.search).has('beispiel')){$('#radii').value=SAMPLE_R;$('#spaces').value=SAMPLE_S;$('#pairs').value=SAMPLE_P;run(false);}
+</script>
+</body>
+</html>
