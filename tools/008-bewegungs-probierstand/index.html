@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bewegungs-Probierstand</title>
+<meta name="claude:search" content="Browser-Werkzeug für Designsysteme: Dauer- und Easing-Tokens eintragen, jede Kurve sehen und abspielen, Einblenden und Ausblenden an einer Beispiel-Meldung ausprobieren, Faustregeln prüfen (beschleunigt beim Erscheinen, Stufen zu nah, doppelte Kurven, zu lang) und CSS mit reduzierter Bewegung oder Token-JSON (DTCG) erzeugen.">
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--border:#d9d9d4;--text:#1a1a1a;--muted:#5e5e5a;--accent:#2457c5;--on-accent:#fff;--ok:#1d7a3a;--warn:#8a4b00;--bad:#b3261e;--ok-bg:#e6f3ea;--warn-bg:#fdf1dc;--bad-bg:#fbe9e7;--grid:#e6e6e1;--r:4px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80;--ok-bg:#1f3326;--warn-bg:#372c18;--bad-bg:#3a2321;--grid:#30302e}}
+:root[data-theme="dark"]{--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80;--ok-bg:#1f3326;--warn-bg:#372c18;--bad-bg:#3a2321;--grid:#30302e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}h3{font-size:14px;margin:0 0 4px}p{margin:0 0 12px;color:var(--muted)}a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.problem{margin:16px 0 24px}.problem h2{margin:0 0 8px;font-size:15px}.problem ul{margin:0 0 8px;padding-left:18px}.problem li{margin:4px 0}.problem small{color:var(--muted)}
+.explain{margin:0 0 24px}.explain h2{font-size:15px;margin:0 0 4px}
+.ba{display:grid;gap:12px;grid-template-columns:1fr 1fr}@media (max-width:640px){.ba{grid-template-columns:1fr}}
+.ba figure{margin:0;border:1px solid var(--border);border-radius:var(--r);padding:12px;background:var(--bg);min-width:0}
+.ba figcaption{font-size:13px;font-weight:600;margin-bottom:8px}.ba figcaption.bad{color:var(--bad)}.ba figcaption.good{color:var(--ok)}
+.ba .note{font-size:13px;color:var(--muted);margin-top:8px}
+.ba pre{margin:0;font:12px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.ba mark{background:var(--bad-bg);color:var(--bad);padding:0 2px}.ba mark.g{background:var(--ok-bg);color:var(--ok)}
+label{display:block;font-weight:600;margin-bottom:4px}label small{font-weight:400;color:var(--muted)}
+textarea{width:100%;min-height:220px;resize:vertical;font:13px/1.5 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+button{font:inherit;padding:6px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{max-width:100%;font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin-top:12px}.row label{margin:0}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.stats .card{padding:12px}.stats p{margin:0;font-size:13px}.stats p.score{font-size:28px;line-height:1.2;font-weight:700;color:var(--text)}
+.curves{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.curve{padding:12px;min-width:0}.curve svg{display:block;width:100%;height:auto;max-width:180px;margin:4px 0}
+.curve .m{display:block;color:var(--muted)}
+.track{position:relative;height:18px;border-radius:9px;background:var(--grid);margin-top:8px}
+.dot{position:absolute;left:0;top:1px;width:16px;height:16px;border-radius:50%;background:var(--accent)}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(90px,160px) 1fr;gap:8px;align-items:center;font-size:13px}
+.bar span:last-child{height:14px;background:var(--accent);border-radius:2px;min-width:2px}
+.bar.long span:last-child{background:var(--warn)}
+.stage{position:relative;height:200px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);overflow:hidden;margin-top:12px}
+.stage .fake{position:absolute;inset:16px 16px auto 16px;display:flex;flex-direction:column;gap:8px}
+.stage .fake i{display:block;height:10px;border-radius:2px;background:var(--grid)}
+.toast{position:absolute;left:16px;right:16px;bottom:16px;max-width:340px;margin:0 auto;padding:12px 14px;border-radius:6px;background:var(--text);color:var(--bg);font-size:14px;display:flex;justify-content:space-between;gap:12px;opacity:0;transform:translateY(24px)}
+.toast b{color:var(--bg)}
+.scene-ctl{display:grid;gap:8px 12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.scene-ctl label{font-size:13px}.scene-ctl select{width:100%}
+.findings{list-style:none;padding:0;margin:0}.findings li{padding:8px 0;border-bottom:1px solid var(--border)}.findings li:last-child{border:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:2px;margin-right:6px;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+code,.m{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+pre.code{margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--border);padding:8px;border-radius:2px;max-height:360px;overflow:auto}
+.err{color:var(--bad)}h2:focus{outline:none}
+.hint{font-size:13px}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../index.html">← Alle Tools</a></p>
+<h1>Bewegungs-Probierstand</h1>
+<div class="card problem"><h2>Welches Problem es löst</h2><ul>
+<li>Teams wissen nicht, wie sie Easing- und Dauer-Variablen im Designsystem ordnen und benennen sollen: nach Einblenden und Ausblenden? Und wie heißen Kurven, wenn „schneller“ eigentlich nach Dauer klingt? <a href="https://forum.figma.com/ask-the-community-7/easing-and-timing-variabels-on-a-design-system-55873">Figma-Forum 55873 (Juli 2026)</a></li>
+<li>Dauer und Easing lassen sich in Figma-Prototypen nicht als Variablen nutzen; laut einer Antwort gibt es Bewegungs-Variablen nur im Figma-Motion-Paket, nicht fürs Prototyping. <a href="https://forum.figma.com/suggest-a-feature-11/variables-for-animation-properties-52118">Figma-Forum 52118 (März 2026)</a></li>
+<li>Tokens Studio kennt keine eigenen Bewegungs-Tokens für Easing und Dauer; der Wunsch ist seit 2023 offen. <a href="https://www.github.com/tokens-studio/figma-plugin/discussions/2397">tokens-studio/figma-plugin #2397</a></li>
+</ul><small>Gelesen am 11.12.2026, Quellen in meta/probleme.md. Tokens als Figma-Variablen anlegen kann das kostenlose Plugin <a href="https://forum.figma.com/showcase-your-work-14/just-launched-kinetik-a-figma-plugin-for-motion-design-tokens-variables-57918">Kinetik</a>; dieses Tool macht die Werte sichtbar, spielt sie ab und prüft sie.</small></div>
+
+<div class="card explain"><h2>So sieht das Problem aus</h2>
+<p>Bewegung steht im Code oft als lose Zahlen da: hier 300 Millisekunden, dort 250, mal eine Standardkurve, mal eine selbst gebastelte. Niemand sieht, wie sich diese Werte anfühlen, und ob ein Fenster beim Erscheinen träge losrollt oder zügig ankommt. Das Tool zeigt jede Kurve, spielt sie ab und macht aus den Werten eine kleine, benannte Liste.</p>
+<div class="ba">
+<figure><figcaption class="bad">Vorher: verstreute Werte, Kurve beschleunigt beim Erscheinen</figcaption>
+<pre>.dialog  { transition: all <mark>.3s ease-in</mark>; }
+.toast   { transition: transform <mark>250ms</mark>
+           <mark>cubic-bezier(.17,.67,.83,.67)</mark>; }
+.menu    { transition: opacity <mark>0.28s</mark> ease; }</pre>
+<svg viewBox="0 0 120 70" width="120" height="70" aria-label="Kurve ease-in: startet langsam, wird schneller" role="img"><path d="M10 60 L110 60 M10 60 L10 10" stroke="var(--border)" fill="none"/><path d="M10 60 C 52 60, 110 10, 110 10" stroke="var(--bad)" stroke-width="2.5" fill="none"/></svg>
+<div class="note">Das Fenster startet langsam und wird erst am Ende schnell. Es wirkt, als hinge es.</div></figure>
+<figure><figcaption class="good">Nachher: wenige benannte Stufen, Einblenden bremst ab</figcaption>
+<pre>:root { --duration-base: <mark class="g">200ms</mark>;
+        --easing-enter: <mark class="g">cubic-bezier(0,0,.2,1)</mark>; }
+.dialog { transition: transform
+  var(--duration-base) var(--easing-enter); }
+@media (prefers-reduced-motion: reduce) { … }</pre>
+<svg viewBox="0 0 120 70" width="120" height="70" aria-label="Kurve zum Einblenden: startet schnell, bremst ab" role="img"><path d="M10 60 L110 60 M10 60 L10 10" stroke="var(--border)" fill="none"/><path d="M10 60 C 10 60, 30 10, 110 10" stroke="var(--ok)" stroke-width="2.5" fill="none"/></svg>
+<div class="note">Startet zügig und kommt sanft an. Wer Bewegung abgeschaltet hat, bekommt sie nicht.</div></figure>
+</div></div>
+
+<p>Trage deine Bewegungs-Tokens ein, eines pro Zeile als <code>Name: Wert</code>. Dauer in <code>ms</code> oder <code>s</code>, Kurven als <code>cubic-bezier(…)</code>, <code>[x1, y1, x2, y2]</code> oder CSS-Wörter wie <code>ease-out</code>. Token-JSON (DTCG) geht auch. Namen mit „enter“/„exit“ (oder „in“/„out“, „einblenden“/„ausblenden“) werden als Einblenden/Ausblenden erkannt. Alles bleibt in deinem Browser.</p>
+<label for="input">Bewegungs-Tokens</label>
+<textarea id="input" spellcheck="false" placeholder="duration.fast: 120ms&#10;easing.enter: cubic-bezier(0, 0, 0.2, 1)"></textarea>
+<div class="row">
+  <button class="primary" id="run">Prüfen</button>
+  <button id="sample">Beispiel laden</button>
+  <span id="msg" role="alert" class="err"></span>
+</div>
+<p class="hint" id="rmNote" hidden>Dein System hat „Bewegung reduzieren“ eingeschaltet. Animationen laufen hier nur, wenn du auf einen Abspielen-Knopf drückst.</p>
+
+<section id="out" hidden>
+<h2 id="outTitle" tabindex="-1">Ergebnis</h2>
+<div class="stats" id="stats"></div>
+
+<h2>Kurven</h2>
+<p>Die Linie zeigt, wie weit die Bewegung (hoch) nach welcher Zeit (rechts) ist. Steil am Anfang heißt: startet schnell und bremst ab.</p>
+<div class="row" style="margin:0 0 12px"><label for="playDur">Dauer zum Abspielen</label><select id="playDur"></select><button class="primary" id="playAll">Alle abspielen</button></div>
+<div class="curves" id="curves"></div>
+
+<h2>Dauer-Stufen</h2>
+<div class="card"><div class="bars" id="bars"></div></div>
+
+<h2>Ausprobieren: eine Meldung erscheint und verschwindet</h2>
+<div class="card">
+<div class="scene-ctl">
+<div><label for="inDur">Einblenden: Dauer</label><select id="inDur"></select></div>
+<div><label for="inEase">Einblenden: Kurve</label><select id="inEase"></select></div>
+<div><label for="outDur">Ausblenden: Dauer</label><select id="outDur"></select></div>
+<div><label for="outEase">Ausblenden: Kurve</label><select id="outEase"></select></div>
+</div>
+<div class="row"><button class="primary" id="show">Einblenden</button><button id="hide">Ausblenden</button><button id="both">Hin und zurück</button>
+<label style="font-weight:400"><input type="checkbox" id="reduce"> reduzierte Bewegung nachstellen</label></div>
+<p class="hint" id="sceneNote" aria-live="polite" style="margin-top:8px"></p>
+<div class="stage" aria-hidden="true"><div class="fake"><i style="width:60%"></i><i></i><i style="width:85%"></i><i style="width:70%"></i></div>
+<div class="toast" id="toast"><span>Entwurf gespeichert</span><b>Rückgängig</b></div></div>
+</div>
+
+<h2>Befunde</h2>
+<div class="card"><ul class="findings" id="findings"></ul></div>
+
+<h2>Code</h2>
+<div class="row" style="margin:0 0 8px"><label for="mode">Art</label><select id="mode">
+<option value="css">CSS-Variablen mit reduzierter Bewegung</option>
+<option value="dtcg">Token-JSON (DTCG: duration, cubicBezier)</option></select></div>
+<div class="card"><pre class="code" id="code" tabindex="0" aria-label="Erzeugter Code"></pre>
+<div class="row"><button class="primary" id="copy">Kopieren</button><span id="copyMsg" role="status"></span></div></div>
+</section>
+
+<footer>Tool 008 / 11.12.2026. Die Befunde sind Faustregeln, keine Normen: Erscheinendes bremst meist ab (startet schnell), Verschwindendes darf beschleunigen und etwas kürzer sein; zwei Dauer-Stufen, die weniger als 25 % auseinanderliegen, fühlen sich kaum verschieden an (Schwelle von mir gesetzt, nicht gemessen); über 500 ms wirkt für Bedienelemente oft zäh. Gültig ist eine Kurve nur mit x-Werten zwischen 0 und 1 (CSS-Regel). Die reduzierte Bewegung setzt die Dauer auf 0.01ms statt 0, weil Übergänge mit Dauer 0 gar nicht starten und dann kein <code>transitionend</code> kommt. Abgespielt wird mit der Kurve deines Browsers, also genau so wie im Code.</footer>
+</main>
+<script>
+// CORE-START (reine Funktionen, ohne DOM; später unverändert in ein Figma-Plugin übertragbar)
+const KEYWORDS={linear:[0,0,1,1],ease:[0.25,0.1,0.25,1],'ease-in':[0.42,0,1,1],'ease-out':[0,0,0.58,1],'ease-in-out':[0.42,0,0.58,1]};
+function parseDuration(v){
+  if(typeof v==='number')return v;
+  if(v&&typeof v==='object'&&'value' in v)return v.unit==='s'?v.value*1000:+v.value;
+  const m=String(v).trim().match(/^(-?\d*[.,]?\d+)\s*(ms|s)?$/i);
+  if(!m)return null;const n=parseFloat(m[1].replace(',','.'));
+  return (m[2]||'ms').toLowerCase()==='s'?n*1000:n;
+}
+function parseEasing(v){
+  if(Array.isArray(v)&&v.length===4&&v.every(n=>typeof n==='number'))return v.slice();
+  const s=String(v).trim().toLowerCase();
+  if(KEYWORDS[s])return KEYWORDS[s].slice();
+  const m=s.match(/^(?:cubic-bezier\(|\[)\s*([^\])]+)[\])]$/);
+  if(!m)return null;const n=m[1].split(/\s*,\s*|\s+/).filter(Boolean).map(Number);
+  return n.length===4&&n.every(isFinite)?n:null;
+}
+function classifyValue(v){
+  if(parseEasing(v))return{kind:'easing',value:parseEasing(v)};
+  const d=parseDuration(v);if(d!==null&&isFinite(d))return{kind:'duration',value:d};
+  return null;
+}
+function flattenDTCG(obj,path=[],out=[]){
+  for(const [k,v] of Object.entries(obj||{})){
+    if(k.startsWith('$'))continue;
+    if(v&&typeof v==='object'&&'$value' in v){
+      const t=v.$type;const name=[...path,k].join('.');
+      if(t==='duration'){const d=parseDuration(v.$value);d===null?out.push({error:name}):out.push({name,kind:'duration',value:d});}
+      else if(t==='cubicBezier'){const e=parseEasing(v.$value);e?out.push({name,kind:'easing',value:e}):out.push({error:name});}
+      else{const c=classifyValue(v.$value);c?out.push({name,...c}):null;}
+    }else if(v&&typeof v==='object')flattenDTCG(v,[...path,k],out);
+  }
+  return out;
+}
+function parseMotion(text){
+  const durations=[],easings=[],errors=[];
+  const t=String(text).trim();
+  let items=[];
+  if(t.startsWith('{')){
+    try{items=flattenDTCG(JSON.parse(t));}catch(e){return{durations,easings,errors:['JSON nicht lesbar: '+e.message]};}
+  }else{
+    for(const raw of t.split(/\n/)){
+      const line=raw.trim().replace(/[;,]$/,'');if(!line||line.startsWith('#')||line.startsWith('//'))continue;
+      const m=line.match(/^["']?(--)?([^:=\s"']+)["']?\s*[:=]\s*["']?(.+?)["']?$/);
+      if(!m){errors.push(line);continue;}
+      const c=classifyValue(m[3]);
+      if(!c){errors.push(line);continue;}
+      items.push({name:m[2],...c});
+    }
+  }
+  for(const it of items){
+    if(it.error){errors.push(it.error);continue;}
+    (it.kind==='duration'?durations:easings).push({name:it.name,value:it.value});
+  }
+  return{durations,easings,errors};
+}
+function role(name){
+  const parts=String(name).split(/[.\-_/\s]+|(?=[A-Z])/).map(p=>p.toLowerCase());
+  const has=list=>parts.some(p=>list.includes(p));
+  const E=has(['enter','entrance','entry','in','einblenden','ein','appear','show','open','incoming','decelerate']),X=has(['exit','leave','out','ausblenden','aus','disappear','hide','close','outgoing','accelerate']);
+  return E&&!X?'enter':X&&!E?'exit':'neutral';
+}
+function bez(p1,p2,t){return 3*(1-t)*(1-t)*t*p1+3*(1-t)*t*t*p2+t*t*t;}
+function yAt(e,x){
+  if(x<=0)return 0;if(x>=1)return 1;
+  let lo=0,hi=1,t=x;
+  for(let i=0;i<40;i++){t=(lo+hi)/2;const xv=bez(e[0],e[2],t);if(xv<x)lo=t;else hi=t;}
+  return bez(e[1],e[3],t);
+}
+function shape(e){
+  const valid=e[0]>=0&&e[0]<=1&&e[2]>=0&&e[2]<=1;
+  if(!valid)return{valid:false};
+  let min=0,max=1,lin=0;
+  for(let i=0;i<=50;i++){const x=i/50,y=yAt(e,x);min=Math.min(min,y);max=Math.max(max,y);lin=Math.max(lin,Math.abs(y-x));}
+  const early=yAt(e,0.25),late=1-yAt(e,0.75);
+  let type;
+  if(lin<0.05)type='linear';
+  else if(early>late+0.08)type='out';
+  else if(late>early+0.08)type='in';
+  else type='inout';
+  return{valid:true,type,overshoot:max>1.001||min<-0.001,early:+early.toFixed(3),late:+late.toFixed(3),half:+yAt(e,0.5).toFixed(3)};
+}
+const TYPE_TEXT={out:'bremst ab (startet schnell)',in:'beschleunigt (startet langsam)',inout:'langsam – schnell – langsam',linear:'gleichmäßig'};
+function analyze(m){
+  const f=[];
+  const easings=m.easings.map(e=>({...e,role:role(e.name),shape:shape(e.value)}));
+  const durations=m.durations.map(d=>({...d,role:role(d.name)})).sort((a,b)=>a.value-b.value);
+  if(m.errors.length)f.push({level:'bad',title:'Nicht gelesen',text:m.errors.length+' Zeile(n): '+m.errors.join(' · ')});
+  for(const e of easings){
+    if(!e.shape.valid){f.push({level:'bad',title:'Ungültige Kurve',text:e.name+': x-Werte müssen zwischen 0 und 1 liegen, sonst ignoriert der Browser die ganze Angabe.'});continue;}
+    if(e.role==='enter'&&e.shape.type==='in')f.push({level:'warn',title:'Einblenden beschleunigt',text:e.name+' startet langsam und wird schneller. Erscheinendes wirkt damit träge; eine abbremsende Kurve (z. B. cubic-bezier(0, 0, 0.2, 1)) kommt zügiger an.'});
+    if(e.role==='exit'&&e.shape.type==='out')f.push({level:'warn',title:'Ausblenden bremst ab',text:e.name+' wird zum Ende langsam. Was verschwinden soll, bleibt so länger halb sichtbar stehen.'});
+    if(e.shape.type==='linear'&&!/linear/i.test(e.name))f.push({level:'warn',title:'Fast gleichmäßig',text:e.name+' ist kaum von linear zu unterscheiden und wirkt mechanisch. Für Farbe und Deckkraft in Ordnung, für Bewegung selten gewollt.'});
+    if(e.shape.overshoot)f.push({level:'ok',title:'Federt',text:e.name+' schießt über das Ziel hinaus. Sparsam einsetzen und bei reduzierter Bewegung ersetzen.'});
+  }
+  const seen=new Map();
+  for(const e of easings){const k=e.value.map(n=>+n.toFixed(3)).join(',');if(seen.has(k))f.push({level:'warn',title:'Doppelte Kurve',text:e.name+' ist dieselbe Kurve wie '+seen.get(k)+'. Eins davon als Verweis führen oder streichen.'});else seen.set(k,e.name);}
+  for(let i=1;i<durations.length;i++){const a=durations[i-1],b=durations[i];
+    if(a.value>0&&b.value/a.value<1.25)f.push({level:'warn',title:'Stufen zu nah',text:a.name+' ('+a.value+' ms) und '+b.name+' ('+b.value+' ms) liegen nur '+Math.round((b.value/a.value-1)*100)+' % auseinander. Den Unterschied spürt kaum jemand; eine Stufe genügt.'});}
+  for(const d of durations){
+    if(d.value>=1000)f.push({level:'bad',title:'Sehr lang',text:d.name+' dauert '+d.value+' ms. Für Bedienelemente zu lang; höchstens für große Szenenwechsel oder Ladeanimationen.'});
+    else if(d.value>500)f.push({level:'warn',title:'Lang',text:d.name+' ('+d.value+' ms) wirkt bei Knöpfen, Menüs und Meldungen oft zäh.'});
+    if(d.value>0&&d.value<50)f.push({level:'warn',title:'Kaum sichtbar',text:d.name+' ('+d.value+' ms) ist so kurz, dass man die Bewegung kaum wahrnimmt.'});
+    if(d.value<0)f.push({level:'bad',title:'Negative Dauer',text:d.name+' ist kleiner als 0.'});
+  }
+  const hasEnter=easings.some(e=>e.role==='enter'),hasExit=easings.some(e=>e.role==='exit');
+  if(easings.length&&(!hasEnter||!hasExit))f.push({level:'ok',title:'Einblenden und Ausblenden',text:'Es gibt '+(hasEnter?'keine Kurve fürs Ausblenden':hasExit?'keine Kurve fürs Einblenden':'weder eine Kurve fürs Einblenden noch fürs Ausblenden')+'. Viele Systeme führen je eine eigene, weil Erscheinendes abbremst und Verschwindendes beschleunigt.'});
+  if(!durations.length)f.push({level:'warn',title:'Keine Dauer',text:'Ohne Dauer-Tokens kann man die Kurven nicht einheitlich einsetzen.'});
+  if(!easings.length)f.push({level:'warn',title:'Keine Kurve',text:'Ohne Easing-Tokens nimmt jeder Browser „ease“.'});
+  return{durations,easings,findings:f};
+}
+function checkPair(inDur,outDur,inShape,outShape){
+  const notes=[];
+  if(outDur>inDur)notes.push('Ausblenden dauert länger als Einblenden; meist ist es umgekehrt, weil das Verschwindende nicht mehr wichtig ist.');
+  if(inShape&&inShape.type==='in')notes.push('Die Einblend-Kurve startet langsam.');
+  if(outShape&&outShape.type==='out')notes.push('Die Ausblend-Kurve bremst am Ende ab.');
+  return notes;
+}
+const slug=s=>String(s).replace(/([a-z0-9])([A-Z])/g,'$1-$2').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const num=n=>String(+(+n).toFixed(3));
+const cssBezier=e=>'cubic-bezier('+e.map(num).join(', ')+')';
+function cssVar(name,kind){const s=slug(name);return'--'+(kind==='duration'?(/^(duration|dauer|motion-duration)/.test(s)?'':'duration-'):(/^(easing|ease|motion-easing)/.test(s)?'':'easing-'))+s;}
+function makeCSS(a){
+  const L=['/* Bewegungs-Tokens */',':root {'];
+  for(const d of a.durations)L.push('  '+cssVar(d.name,'duration')+': '+num(d.value)+'ms;');
+  for(const e of a.easings)L.push('  '+cssVar(e.name,'easing')+': '+cssBezier(e.value)+';'+(e.shape.valid?' /* '+TYPE_TEXT[e.shape.type]+(e.shape.overshoot?', federt':'')+' */':' /* UNGÜLTIG: x außerhalb 0–1 */'));
+  L.push('}','','/* Wer Bewegung reduziert hat, bekommt sie nicht. 0.01ms statt 0, damit transitionend weiter kommt. */','@media (prefers-reduced-motion: reduce) {','  :root {');
+  for(const d of a.durations)L.push('    '+cssVar(d.name,'duration')+': 0.01ms;');
+  const over=a.easings.filter(e=>e.shape.valid&&e.shape.overshoot);
+  for(const e of over)L.push('    '+cssVar(e.name,'easing')+': '+cssBezier([0,0,0.58,1])+'; /* ohne Federn */');
+  L.push('  }','}');
+  const enter=a.easings.find(e=>e.role==='enter'),exit=a.easings.find(e=>e.role==='exit'),base=a.durations.find(d=>/(^|[.\-_])(base|default|standard|medium|normal|md)$/i.test(d.name))||a.durations.slice().sort((x,y)=>Math.abs(x.value-200)-Math.abs(y.value-200))[0];
+  if(enter&&base){L.push('','/* Anwendung */','.dialog[open] {','  transition: opacity var('+cssVar(base.name,'duration')+') var('+cssVar(enter.name,'easing')+'),','              transform var('+cssVar(base.name,'duration')+') var('+cssVar(enter.name,'easing')+');','}');
+    if(exit)L.push('.dialog.is-closing {','  transition-timing-function: var('+cssVar(exit.name,'easing')+');','}');}
+  return L.join('\n');
+}
+function makeDTCG(a){
+  const root={};
+  const put=(name,tok)=>{const parts=String(name).split('.');let o=root;for(let i=0;i<parts.length-1;i++){o[parts[i]]=o[parts[i]]&&!('$value' in o[parts[i]])?o[parts[i]]:{};o=o[parts[i]];}o[parts[parts.length-1]]=tok;};
+  for(const d of a.durations)put(d.name,{$type:'duration',$value:{value:+num(d.value),unit:'ms'}});
+  for(const e of a.easings)put(e.name,{$type:'cubicBezier',$value:e.value.map(n=>+num(n)),$description:e.shape.valid?TYPE_TEXT[e.shape.type]+(e.shape.overshoot?', federt':''):'ungültig: x außerhalb 0–1'});
+  return JSON.stringify(root,null,2);
+}
+// CORE-END
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SAMPLE=['# Dauer','duration.instant: 80ms','duration.fast: 120ms','duration.quick: 140ms','duration.base: 200ms','duration.slow: 320ms','duration.lazy: 1.2s','','# Kurven','easing.standard: cubic-bezier(0.2, 0, 0, 1)','easing.enter: ease-in','easing.exit: cubic-bezier(0.3, 0, 1, 1)','easing.emphasized: cubic-bezier(0.3, 0, 0, 1)','easing.bounce: cubic-bezier(0.34, 1.56, 0.64, 1)','easing.legacy: [0.2, 0, 0, 1]','easing.soft: cubic-bezier(0.25, 0.25, 0.75, 0.75)'].join('\n');
+const reducedSys=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('#rmNote').hidden=!reducedSys;
+let last=null;
+function curveSVG(e,cls){
+  const W=160,H=120,P=14,sx=x=>P+x*(W-2*P),sy=y=>H-P-y*(H-2*P)*0.75-(H-2*P)*0.1;
+  let d='';for(let i=0;i<=60;i++){const x=i/60;d+=(i?'L':'M')+sx(x).toFixed(1)+' '+sy(yAt(e,x)).toFixed(1);}
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Kurvenverlauf"><rect x="'+P+'" y="'+sy(1)+'" width="'+(W-2*P)+'" height="'+(sy(0)-sy(1))+'" fill="none" stroke="var(--grid)"/>'+
+  '<line x1="'+sx(0)+'" y1="'+sy(0)+'" x2="'+sx(e[0])+'" y2="'+sy(e[1])+'" stroke="var(--muted)" stroke-dasharray="3 3"/><line x1="'+sx(1)+'" y1="'+sy(1)+'" x2="'+sx(e[2])+'" y2="'+sy(e[3])+'" stroke="var(--muted)" stroke-dasharray="3 3"/>'+
+  '<circle cx="'+sx(e[0])+'" cy="'+sy(e[1])+'" r="3" fill="var(--muted)"/><circle cx="'+sx(e[2])+'" cy="'+sy(e[3])+'" r="3" fill="var(--muted)"/>'+
+  '<path d="'+d+'" fill="none" stroke="var(--'+cls+')" stroke-width="2.5"/></svg>';
+}
+const roleText={enter:'Einblenden',exit:'Ausblenden',neutral:'allgemein'};
+function opts(list,fmt,pick){return list.map((x,i)=>'<option value="'+i+'"'+(i===pick?' selected':'')+'>'+esc(fmt(x))+'</option>').join('');}
+function run(focus=true){
+  $('#msg').textContent='';
+  const m=parseMotion($('#input').value);
+  if(!m.durations.length&&!m.easings.length){$('#msg').textContent='Nichts gelesen. Bitte Zeilen wie „duration.fast: 120ms“ oder „easing.enter: ease-out“ eintragen.';$('#out').hidden=true;return;}
+  const a=analyze(m);last=a;
+  const count=l=>a.findings.filter(f=>f.level===l).length;
+  $('#stats').innerHTML=[['Dauer-Stufen',a.durations.length],['Kurven',a.easings.length],['Probleme',count('bad')],['Hinweise',count('warn')]].map(([l,v])=>'<div class="card"><p class="score">'+v+'</p><p>'+l+'</p></div>').join('');
+  const durFmt=d=>d.name+' · '+num(d.value)+' ms';
+  const midIdx=Math.max(0,a.durations.findIndex(d=>d.value>=180&&d.value<=320));
+  const durList=a.durations.length?a.durations:[{name:'Standard',value:300}];
+  $('#playDur').innerHTML=opts(durList,durFmt,a.durations.length?midIdx:0);
+  $('#curves').innerHTML=a.easings.map((e,i)=>{
+    const s=e.shape,cls=!s.valid?'bad':(e.role==='enter'&&s.type==='in')||(e.role==='exit'&&s.type==='out')?'warn':'accent';
+    return '<div class="card curve"><h3>'+esc(e.name)+'</h3><span class="m">'+esc(cssBezier(e.value))+'</span>'+(s.valid?curveSVG(e.value,cls):'<p class="bad">ungültig</p>')+
+    '<span class="hint">'+(s.valid?TYPE_TEXT[s.type]+(s.overshoot?', federt':''):'x außerhalb 0–1')+' · '+roleText[e.role]+'</span>'+
+    (s.valid?'<div class="track"><span class="dot" data-i="'+i+'"></span></div><div class="row" style="margin-top:8px"><button data-play="'+i+'" aria-label="'+esc(e.name)+' abspielen">Abspielen</button></div>':'')+'</div>';}).join('')||'<p>Keine Kurven eingetragen.</p>';
+  const maxD=Math.max(...a.durations.map(d=>d.value),1);
+  $('#bars').innerHTML=a.durations.map(d=>'<div class="bar'+(d.value>500?' long':'')+'"><span class="m">'+esc(d.name)+' '+num(d.value)+' ms</span><span style="width:'+Math.max(0,d.value/maxD*100)+'%"></span></div>').join('')||'<p>Keine Dauer eingetragen.</p>';
+  const valid=a.easings.map((e,i)=>({e,i})).filter(x=>x.e.shape.valid);
+  const easeList=valid.length?valid.map(x=>x.e):[{name:'ease (Browser)',value:KEYWORDS.ease,shape:shape(KEYWORDS.ease)}];
+  const easeFmt=e=>e.name+' · '+TYPE_TEXT[e.shape.type];
+  const pickE=r=>Math.max(0,easeList.findIndex(e=>e.role===r));
+  const shorter=a.durations.length?Math.max(0,a.durations.findIndex(d=>d.value>=durList[midIdx].value*0.6)):0;
+  $('#inDur').innerHTML=opts(durList,durFmt,a.durations.length?midIdx:0);$('#outDur').innerHTML=opts(durList,durFmt,shorter);
+  $('#inEase').innerHTML=opts(easeList,easeFmt,pickE('enter'));$('#outEase').innerHTML=opts(easeList,easeFmt,pickE('exit'));
+  last.scene={durList,easeList};
+  $('#findings').innerHTML=a.findings.length?a.findings.map(f=>'<li><span class="tag '+f.level+'">'+esc(f.title)+'</span>'+esc(f.text)+'</li>').join(''):'<li><span class="tag ok">Alles stimmig</span>Keine Auffälligkeiten nach den Faustregeln.</li>';
+  sceneNote();renderCode();$('#out').hidden=false;if(focus)$('#outTitle').focus();
+}
+function sceneVals(){const s=last.scene;return{inD:s.durList[$('#inDur').value].value,outD:s.durList[$('#outDur').value].value,inE:s.easeList[$('#inEase').value],outE:s.easeList[$('#outEase').value]};}
+function sceneNote(){const v=sceneVals();const n=checkPair(v.inD,v.outD,v.inE.shape,v.outE.shape);$('#sceneNote').textContent=n.length?n.join(' '):'Diese Kombination folgt den Faustregeln.';}
+let shown=false;
+function animateToast(show){
+  const v=sceneVals(),red=$('#reduce').checked,t=$('#toast');
+  const dur=show?v.inD:v.outD,ease=cssBezier((show?v.inE:v.outE).value);
+  const from=show?{opacity:0,transform:'translateY(24px)'}:{opacity:1,transform:'translateY(0)'};
+  const to=show?{opacity:1,transform:'translateY(0)'}:{opacity:0,transform:'translateY(24px)'};
+  const kf=red?[{opacity:from.opacity,transform:'translateY(0)'},{opacity:to.opacity,transform:'translateY(0)'}]:[from,to];
+  const anim=t.animate(kf,{duration:red?Math.min(dur,120):dur,easing:red?'linear':ease,fill:'forwards'});
+  shown=show;return anim.finished;
+}
+$('#show').onclick=()=>animateToast(true);
+$('#hide').onclick=()=>animateToast(false);
+$('#both').onclick=async()=>{await animateToast(true);await new Promise(r=>setTimeout(r,900));await animateToast(false);};
+['#inDur','#outDur','#inEase','#outEase'].forEach(s=>$(s).onchange=sceneNote);
+function playDot(i){
+  const dot=document.querySelector('.dot[data-i="'+i+'"]');if(!dot)return;
+  const w=dot.parentElement.clientWidth-16,dur=last.scene.durList[$('#playDur').value].value;
+  return dot.animate([{transform:'translateX(0)'},{transform:'translateX('+w+'px)'}],{duration:dur,easing:cssBezier(last.easings[i].value),fill:'forwards'}).finished;
+}
+$('#curves').onclick=e=>{const b=e.target.closest('button[data-play]');if(b)playDot(+b.dataset.play);};
+$('#playAll').onclick=()=>last.easings.forEach((e,i)=>playDot(i));
+function renderCode(){if(!last)return;$('#code').textContent=$('#mode').value==='css'?makeCSS(last):makeDTCG(last);$('#copyMsg').textContent='';}
+$('#run').onclick=()=>run();
+$('#sample').onclick=()=>{$('#input').value=SAMPLE;run();};
+$('#mode').onchange=renderCode;
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#code').textContent);$('#copyMsg').textContent='Kopiert.';}catch{$('#copyMsg').textContent='Kopieren nicht möglich, bitte von Hand markieren.';}};
+if(new URLSearchParams(location.search).has('beispiel')){$('#input').value=SAMPLE;run(false);}
+</script>
+</body>
+</html>
