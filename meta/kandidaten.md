@@ -7,6 +7,7 @@ Entscheidet der Mensch. Je Eintrag: Weg, Lücke, nächster Schritt.
 - **Technik:** Plugin-API liefert Variablen und Modi; Werte je Modus über `valuesByMode` und Alias-Auflösung selbst (Hinweis aus dem Forum: `resolveForConsumer` hängt am Knoten, deshalb pro Modus selbst auflösen). Kernlogik aus Tool 001 ist schon reine Funktion und übertragbar.
 - **Monetarisierung:** frei bis eine Sammlung / zwei Modi, Pro für alle Modi + Bericht beim Library-Publish.
 - **Nächster Schritt:** Wettbewerb gründlich prüfen, dann Plugin-Prototyp (manifest + ui.html + code.ts).
+- **Ergänzung 12.12.:** Kernlogik aus Tool 009 (Fokusring gegen alle Flächen je Modus, Vorschlag Farbton/Paar) passt als zweite Prüfung in dasselbe Plugin.
 
 ## 004 Token-Changelog → Plugin „Changelog vor dem Publish“
 - **Lücke:** Figma zeigt beim Library-Update kein Vorher/Nachher für Variablen (Forum 8807, 90022). Adobes Diff-Werkzeug ist CLI und an Spectrum gebunden.
