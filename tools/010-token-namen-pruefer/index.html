@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token-Namen-Prüfer</title>
+<meta name="claude:search" content="Browser-Werkzeug für Designsysteme: eine Liste von Token- oder Variablennamen auf Wildwuchs prüfen. Findet gemischte Schreibweisen (Punkt, Schrägstrich, Bindestrich, camelCase), gleiche Namen in anderer Schreibweise, Synonyme wie bg/background oder error/danger, uneinheitliche Stellung der Kategorie und Namen mit gleichem Wert, und schlägt eine Umbenennungsliste als CSV oder JSON vor.">
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--border:#d9d9d4;--text:#1a1a1a;--muted:#5e5e5a;--accent:#2457c5;--on-accent:#fff;--ok:#1d7a3a;--warn:#8a4b00;--bad:#b3261e;--r:4px}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}h3{font-size:14px;margin:0 0 4px}p{margin:0 0 12px;color:var(--muted)}a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.problem{margin:16px 0 24px}.problem h2{margin:0 0 8px;font-size:15px}.problem ul{margin:0 0 8px;padding-left:18px}.problem li{margin:4px 0}.problem small{color:var(--muted)}
+.explain{margin:0 0 24px}.explain h2{font-size:15px;margin:0 0 4px}
+.ba{display:grid;gap:12px;grid-template-columns:1fr 1fr}@media (max-width:640px){.ba{grid-template-columns:1fr}}
+.ba figure{margin:0;border:1px solid var(--border);border-radius:var(--r);padding:12px;background:var(--bg);min-width:0}
+.ba figcaption{font-size:13px;font-weight:600;margin-bottom:8px}.ba figcaption.bad{color:var(--bad)}.ba figcaption.good{color:var(--ok)}
+.ba .note{font-size:13px;color:var(--muted);margin-top:8px}
+.panel{background:#2c2c2c;color:#e6e6e6;border-radius:6px;padding:8px;font:12px/1.4 ui-monospace,Menlo,monospace}
+.panel .ph{color:#9a9a9a;font:600 11px system-ui,sans-serif;padding:2px 4px 6px;border-bottom:1px solid #444;margin-bottom:4px;display:flex;justify-content:space-between}
+.panel .pr{display:flex;align-items:center;gap:8px;padding:3px 4px;overflow-wrap:anywhere}
+.panel .sw{width:12px;height:12px;border-radius:2px;flex:none;border:1px solid #555}
+.panel .flag{margin-left:auto;color:#ff9b8f;font:600 10px system-ui,sans-serif;white-space:nowrap}
+.panel .okf{margin-left:auto;color:#7fd69a;font:600 10px system-ui,sans-serif;white-space:nowrap}
+label{display:block;font-weight:600;margin-bottom:4px}label small{font-weight:400;color:var(--muted)}
+textarea{width:100%;min-height:200px;resize:vertical;font:13px/1.5 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+textarea.small{min-height:140px}
+button{font:inherit;padding:6px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{max-width:100%;font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin-top:12px}.row label{margin:0}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px}
+.stats .card{padding:12px}.stats p{margin:0;font-size:13px}.stats p.score{font-size:28px;line-height:1.2;font-weight:700;color:var(--text)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:2px;margin-right:6px;border:1px solid currentColor;white-space:nowrap}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.skip{color:var(--muted)}
+.findings{list-style:none;padding:0;margin:0}.findings>li{padding:8px 0;border-bottom:1px solid var(--border)}.findings>li:last-child{border:0}.findings ul li{padding:1px 0}
+.findings ul{margin:4px 0 0;padding-left:18px}
+code,.m{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+pre.code{margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--border);padding:8px;border-radius:2px;max-height:360px;overflow:auto}
+.err{color:var(--bad)}h2:focus{outline:none}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+@media (max-width:480px){th,td{padding:6px 4px}table{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../index.html">← Alle Tools</a></p>
+<h1>Token-Namen-Prüfer</h1>
+<div class="card problem"><h2>Welches Problem es löst</h2><ul>
+<li>Teams schreiben denselben Token dreimal verschieden: <code>color.brand.primary</code>, <code>brand-primary</code>, <code>brandPrimary</code>. Dazu gleiche Namen mit anderen Werten in verschiedenen Sammlungen. <a href="https://forum.figma.com/ask-the-community-7/how-do-you-keep-figma-variables-clean-at-scale-looking-for-honest-workflow-insights-54261">Figma-Forum 54261 (Mai 2026)</a></li>
+<li>GitLab ringt in seinem Designsystem um Trenner (Punkt für Ebenen, Bindestrich für zusammengesetzte Wörter, alles klein), um Abkürzungen („illus“ ausschreiben) und um gemeinsame Stufenwörter (default, subtle, strong). <a href="https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/issues/1816">GitLab Pajamas, Issue 1816</a></li>
+<li>In der W3C-Gruppe für Design Tokens: Namen, die sich nur in Groß- und Kleinschreibung unterscheiden, kollidieren beim Umwandeln; kebab-case ist außerhalb von CSS meist ungültig. <a href="https://lists.w3.org/Archives/Public/public-design-tokens-log/2022Jun/0060.html">DTCG #142 (Juni 2022)</a>, <a href="https://lists.w3.org/Archives/Public/public-design-tokens-log/2022Apr/0014.html">DTCG #119 (Apr. 2022)</a></li>
+</ul><small>Gelesen am 13.12.2026, Quellen in meta/probleme.md. Nathan Curtis empfiehlt ein festes Vokabular und listet Synonyme je Begriff (<a href="https://nathanacurtis.substack.com/p/naming-tokens-in-design-systems-9e86c7444676">Naming Tokens in Design Systems</a>); dieses Tool prüft eine echte Namensliste gegen so ein Vokabular.</small></div>
+
+<div class="card explain"><h2>So sieht das Problem aus</h2>
+<p>Jede Farbe, jeder Abstand hat im Designsystem einen Namen. Wenn mehrere Leute Namen vergeben, schreibt jede ihn anders: mal mit Punkt, mal mit Bindestrich, mal „bg“, mal „background“. Dann findet niemand mehr den richtigen, und dieselbe Farbe gibt es dreimal.</p>
+<div class="ba">
+<figure><figcaption class="bad">Vorher: fünf Schreibweisen</figcaption>
+<div class="panel" aria-label="Nachgebaute Variablenliste vorher">
+<div class="ph"><span>Name</span><span>Befund</span></div>
+<div class="pr"><span class="sw" style="background:#0057b8"></span>color.brand.primary</div>
+<div class="pr"><span class="sw" style="background:#0057b8"></span>brand-primary<span class="flag">doppelt</span></div>
+<div class="pr"><span class="sw" style="background:#0057b8"></span>brandPrimary<span class="flag">doppelt</span></div>
+<div class="pr"><span class="sw" style="background:#ffffff"></span>color.bg.default<span class="flag">bg?</span></div>
+<div class="pr"><span class="sw" style="background:#f5f5f5"></span>color.background.subtle</div>
+<div class="pr"><span class="sw" style="background:#b3261e"></span>color.feedback.error</div>
+<div class="pr"><span class="sw" style="background:#fbe9e7"></span>color.feedback.danger-subtle<span class="flag">error?</span></div>
+<div class="pr"><span class="sw" style="background:#ffffff"></span>text.color.inverse<span class="flag">Reihenfolge</span></div>
+</div>
+<div class="note">Dieselbe Markenfarbe steht dreimal da, „bg“ und „background“ meinen dasselbe, „error“ und „danger“ auch.</div></figure>
+<figure><figcaption class="good">Nachher: eine Regel für alle</figcaption>
+<div class="panel" aria-label="Nachgebaute Variablenliste nachher">
+<div class="ph"><span>Name</span><span>Befund</span></div>
+<div class="pr"><span class="sw" style="background:#0057b8"></span>color.brand.primary<span class="okf">ok</span></div>
+<div class="pr"><span class="sw" style="background:#ffffff"></span>color.background.default<span class="okf">ok</span></div>
+<div class="pr"><span class="sw" style="background:#f5f5f5"></span>color.background.subtle<span class="okf">ok</span></div>
+<div class="pr"><span class="sw" style="background:#b3261e"></span>color.feedback.error<span class="okf">ok</span></div>
+<div class="pr"><span class="sw" style="background:#fbe9e7"></span>color.feedback.error.subtle<span class="okf">ok</span></div>
+<div class="pr"><span class="sw" style="background:#ffffff"></span>color.text.inverse<span class="okf">ok</span></div>
+</div>
+<div class="note">Immer Punkt, immer ausgeschrieben, die Kategorie „color“ immer vorne. Die zwei Doppelten fallen weg.</div></figure>
+</div></div>
+
+<h2>1. Deine Namen</h2>
+<p>Ein Name pro Zeile, wahlweise mit Wert: <code>color.bg.default: #ffffff</code>. Du kannst auch Token-JSON einfügen (DTCG mit <code>$value</code> oder einfach verschachtelt) oder CSS-Variablen (<code>--color-bg: #fff;</code>). Alles bleibt in deinem Browser.</p>
+<label for="input">Token-Namen</label>
+<textarea id="input" spellcheck="false" placeholder="color.brand.primary: #0057b8&#10;brand-primary: #0057b8&#10;color.bg.default: #ffffff"></textarea>
+<details><summary>Wortliste anpassen (Synonyme und Kategorien)</summary>
+<p style="margin-top:8px">Je Zeile eine Gruppe: das gewünschte Wort zuerst, dann die Wörter, die dasselbe meinen. Zeilen mit <code>kategorie:</code> nennen Wörter, die die Art des Tokens angeben (z. B. color, space).</p>
+<label for="vocab">Wortliste</label>
+<textarea id="vocab" class="small" spellcheck="false"></textarea>
+</details>
+<div class="row">
+  <label for="style">Zielschreibweise</label>
+  <select id="style"><option value="auto">wie die meisten Namen</option><option value="dot">Punkt (color.text.default)</option><option value="slash">Schrägstrich (color/text/default)</option><option value="kebab">Bindestrich (color-text-default)</option><option value="camel">camelCase (colorTextDefault)</option></select>
+</div>
+<div class="row">
+  <button class="primary" id="run">Prüfen</button>
+  <button id="sample">Beispiel laden</button>
+  <span id="msg" role="alert" class="err"></span>
+</div>
+
+<section id="out" hidden>
+<h2 id="outTitle" tabindex="-1">Ergebnis</h2>
+<div class="stats" id="stats"></div>
+
+<h2>Befunde</h2>
+<div class="card"><ul class="findings" id="findings"></ul></div>
+
+<h2>Umbenennungsliste</h2>
+<p id="renameIntro"></p>
+<div class="card tablewrap"><table><thead><tr><th scope="col">Jetzt</th><th scope="col">Vorschlag</th><th scope="col">Warum</th></tr></thead><tbody id="renames"></tbody></table></div>
+
+<h2>Export</h2>
+<div class="card">
+<div class="row" style="margin-top:0"><label for="fmt">Format</label><select id="fmt"><option value="csv">CSV (für Tabellen)</option><option value="json">JSON (alt → neu)</option></select></div>
+<pre class="code" id="code" tabindex="0" aria-label="Exportierte Umbenennungsliste"></pre>
+<div class="row"><button class="primary" id="copy">Kopieren</button><span id="copyMsg" role="status"></span></div></div>
+</section>
+
+<footer>Tool 010 / 13.12.2026. So arbeitet das Tool: Jeder Name wird in Wörter zerlegt (an Punkt, Schrägstrich, Bindestrich, Unterstrich und an Großbuchstaben bei camelCase). Gleiche Wörter in anderer Schreibweise gelten als derselbe Name. Synonyme kommen aus der Wortliste; als Wunschwort nimmt das Tool das Wort, das in deinen Namen am häufigsten vorkommt (bei Gleichstand das erste der Liste). Bedeutungs-Synonyme wie subtle/muted können auch zwei echte Stufen sein: Wenn eine Umbenennung zwei Namen gleich machen würde, markiere ich das als Konflikt statt es zu überschreiben. Die Zielschreibweise setzt alle Wörter mit einem Trenner zusammen; Bindestriche innerhalb einer Ebene (text-default) gehen dabei auf. Die Stellung der Kategorie wird gegen die häufigste Stellung geprüft, sie wird nicht automatisch umgestellt. Gleiche Werte unter mehreren Namen sind nur ein Hinweis, Aliase können gewollt sein.</footer>
+</main>
+<script>
+// CORE-START (reine Funktionen, ohne DOM; später unverändert in ein Figma-Plugin übertragbar)
+const DEFAULT_VOCAB=[
+'background: bg, back',
+'foreground: fg',
+'text: txt',
+'button: btn',
+'color: colour, clr, col',
+'border: bdr',
+'spacing: space, spc',
+'radius: rad, corner',
+'typography: font, type',
+'primary: main',
+'error: danger, critical, negative',
+'success: positive',
+'warning: caution, warn',
+'subtle: muted, weak, soft',
+'strong: bold, emphasis',
+'disabled: inactive',
+'hover: hovered',
+'illustration: illus',
+'kategorie: color, spacing, radius, typography, shadow, size, opacity, duration, easing, border-width, z-index'
+].join('\n');
+const STYLE_LABEL={dot:'Punkt',slash:'Schrägstrich',kebab:'Bindestrich',snake:'Unterstrich',camel:'camelCase',mixed:'gemischt',single:'ein Wort'};
+const JOIN={dot:'.',slash:'/',kebab:'-',snake:'_'};
+function parseVocab(text){
+  const groups=[],categories=new Set();
+  for(const raw of String(text).split(/\n/)){
+    const line=raw.trim();if(!line||line.startsWith('//'))continue;
+    const m=line.match(/^([^:=]+)[:=](.*)$/);if(!m)continue;
+    const head=m[1].trim().toLowerCase(),rest=m[2].split(/[,;]/).map(s=>s.trim().toLowerCase()).filter(Boolean);
+    if(head==='kategorie'||head==='category'){rest.forEach(w=>categories.add(w));continue;}
+    groups.push([head,...rest.filter(w=>w!==head)]);
+  }
+  return{groups,categories};
+}
+function flatten(obj,prefix,out){
+  if(obj&&typeof obj==='object'&&!Array.isArray(obj)){
+    if('$value' in obj||'value' in obj&&typeof obj.value!=='object'){out.push({name:prefix,value:String('$value' in obj?JSON.stringify(obj.$value).replace(/^"|"$/g,''):obj.value)});return out;}
+    for(const k of Object.keys(obj)){if(k.startsWith('$'))continue;flatten(obj[k],prefix?prefix+'.'+k:k,out);}
+  }else if(prefix)out.push({name:prefix,value:obj==null?'':String(obj)});
+  return out;
+}
+function parseInput(text){
+  const t=String(text).trim(),errors=[];
+  if(/^[{\[]/.test(t)){
+    try{return{tokens:flatten(JSON.parse(t),'',[]),errors,source:'json'};}
+    catch(e){return{tokens:[],errors:['JSON nicht lesbar: '+e.message],source:'json'};}
+  }
+  const tokens=[];
+  for(const raw of t.split(/\n/)){
+    let line=raw.trim().replace(/;$/,'');if(!line||line.startsWith('//')||line.startsWith('/*'))continue;
+    const m=line.match(/^["']?(--)?([^\s:="']+)["']?\s*(?:[:=]\s*(.*))?$/);
+    if(!m){errors.push(raw.trim());continue;}
+    tokens.push({name:m[2],value:(m[3]||'').trim().replace(/^["']|["'],?$/g,'').replace(/,$/,''),css:!!m[1]});
+  }
+  return{tokens,errors,source:'lines'};
+}
+function styleOf(name){
+  const has={dot:name.includes('.'),slash:name.includes('/'),kebab:name.includes('-'),snake:name.includes('_'),camel:/[a-z0-9][A-Z]/.test(name)};
+  const used=Object.keys(has).filter(k=>has[k]);
+  if(!used.length)return 'single';
+  if(used.length===1)return used[0];
+  return used.sort().join('+');
+}
+function styleLabel(s){return s.split('+').map(x=>STYLE_LABEL[x]||x).join(' + ');}
+function words(name){
+  return name.replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g,'$1 $2').split(/[.\/\-_\s]+/).filter(Boolean).map(w=>w.toLowerCase());
+}
+function badChars(name){const m=name.match(/[^A-Za-z0-9.\/\-_]/g);return m?[...new Set(m)]:[];}
+function joinWords(ws,style){
+  if(style==='camel')return ws.map((w,i)=>i?w.charAt(0).toUpperCase()+w.slice(1):w).join('');
+  return ws.join(JOIN[style]||'.');
+}
+function normValue(v){return String(v||'').trim().toLowerCase().replace(/\s+/g,'');}
+function isRef(v){return /^\{.+\}$|^var\(/.test(String(v||'').trim());}
+function analyze(tokens,vocabText,target){
+  const vocab=parseVocab(vocabText);
+  const list=tokens.map((t,i)=>({...t,i,style:styleOf(t.name),words:words(t.name),bad:badChars(t.name)}));
+  const n=list.length,findings=[],flagged=new Map();
+  const flag=(i,why)=>{if(!flagged.has(i))flagged.set(i,new Set());flagged.get(i).add(why);};
+  // 1. Schreibweise
+  const styleCount={};for(const t of list)if(t.style!=='single')styleCount[t.style]=(styleCount[t.style]||0)+1;
+  const styles=Object.entries(styleCount).sort((a,b)=>b[1]-a[1]);
+  const major=styles.length?styles[0][0]:'dot';
+  let tStyle=target&&target!=='auto'?target:(major.includes('+')?major.split('+')[0]:major);
+  if(!JOIN[tStyle]&&tStyle!=='camel')tStyle='dot';
+  if(styles.length>1){
+    const off=list.filter(t=>t.style!=='single'&&t.style!==major);
+    off.forEach(t=>flag(t.i,'Schreibweise'));
+    findings.push({level:'warn',key:'style',title:'Gemischte Schreibweisen',text:styles.length+' Schreibweisen: '+styles.map(([s,c])=>styleLabel(s)+' '+c+'×').join(', ')+'. Die meisten Namen nutzen '+styleLabel(major)+'.',items:off.map(t=>t.name+' ('+styleLabel(t.style)+')')});
+  }
+  // 2. Großbuchstaben ohne camelCase, Sonderzeichen
+  const caps=list.filter(t=>/[A-Z]/.test(t.name)&&tStyle!=='camel'&&!t.style.includes('camel')||/^[A-Z]/.test(t.name));
+  if(caps.length){caps.forEach(t=>flag(t.i,'Großbuchstaben'));findings.push({level:'warn',key:'caps',title:'Großbuchstaben',text:'Diese Namen enthalten Großbuchstaben. Beim Umwandeln in andere Sprachen kollidieren Namen, die sich nur darin unterscheiden.',items:caps.map(t=>t.name)});}
+  const chars=list.filter(t=>t.bad.length);
+  if(chars.length){chars.forEach(t=>flag(t.i,'Sonderzeichen'));findings.push({level:'warn',key:'chars',title:'Sonderzeichen',text:'Leerzeichen oder Zeichen außer a–z, 0–9, Punkt, Schrägstrich, Binde- und Unterstrich machen Namen im Code ungültig.',items:chars.map(t=>t.name+' („'+t.bad.join('“, „')+'“)')});}
+  // 3. Synonyme (Wunschwort = häufigstes Wort der Gruppe in den Namen)
+  const wordCount={};for(const t of list)for(const w of new Set(t.words))wordCount[w]=(wordCount[w]||0)+1;
+  const canon={};const synGroups=[];
+  for(const g of vocab.groups){
+    const used=g.filter(w=>wordCount[w]);
+    if(used.length<2){continue;}
+    const best=used.slice().sort((a,b)=>wordCount[b]-wordCount[a]||g.indexOf(a)-g.indexOf(b))[0];
+    for(const w of used)if(w!==best)canon[w]=best;
+    synGroups.push({best,used});
+  }
+  for(const sg of synGroups){
+    const hits=list.filter(t=>t.words.some(w=>canon[w]===sg.best));
+    hits.forEach(t=>flag(t.i,'Synonym'));
+    findings.push({level:'warn',key:'syn',title:'Synonyme',text:sg.used.map(w=>'„'+w+'“ '+wordCount[w]+'×').join(', ')+' meinen vermutlich dasselbe. Vorschlag: überall „'+sg.best+'“.',items:hits.map(t=>t.name)});
+  }
+  const mapped=t=>t.words.map(w=>canon[w]||w);
+  // 4. Gleicher Name in anderer Schreibweise (nach Synonymen)
+  const byKey=new Map();
+  for(const t of list){const k=mapped(t).join(' ');if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(t);}
+  const dupGroups=[...byKey.values()].filter(g=>g.length>1);
+  for(const g of dupGroups){
+    const vals=new Set(g.map(t=>normValue(t.value)).filter(Boolean));
+    const differ=vals.size>1;
+    const literal=new Set(g.map(t=>t.words.join(' '))).size===1;
+    g.slice(1).forEach(t=>flag(t.i,'Doppelt'));
+    findings.push({level:differ?'bad':'warn',key:'dup',title:differ?'Gleicher Name, andere Werte':'Doppelt',text:(literal?'Gleiche Wörter, nur anders geschrieben':'Nach Angleichen der Synonyme gleich (oder doch zwei echte Stufen? Dann ein Wort aus der Wortliste nehmen)')+(differ?'. Die Werte unterscheiden sich: Welcher gilt?':(vals.size?', gleicher Wert. Einer reicht.':'.')),items:g.map(t=>t.name+(t.value?' = '+t.value:''))});
+  }
+  // 5. Stellung der Kategorie
+  const catPos=list.map(t=>{const ws=mapped(t);const p=ws.findIndex(w=>vocab.categories.has(w)||vocab.categories.has(canon[w]));return p;});
+  const posCount={};catPos.forEach(p=>{if(p>=0)posCount[p]=(posCount[p]||0)+1;});
+  const posSorted=Object.entries(posCount).sort((a,b)=>b[1]-a[1]);
+  const mainPos=posSorted.length?+posSorted[0][0]:-1;
+  if(posSorted.length>1){
+    const main=+posSorted[0][0];
+    const off=list.filter((t,i)=>catPos[i]>=0&&catPos[i]!==main);
+    off.forEach(t=>flag(t.i,'Reihenfolge'));
+    findings.push({level:'warn',key:'order',title:'Kategorie an anderer Stelle',text:'Meist steht die Kategorie (z. B. color) an Stelle '+(main+1)+' ('+posSorted[0][1]+'×). Bei diesen Namen nicht:',items:off.map((t,j)=>t.name+' (Stelle '+(catPos[t.i]+1)+')')});
+  }
+  const noCat=list.filter((t,i)=>catPos[i]<0&&vocab.categories.size);
+  if(noCat.length&&noCat.length<n)findings.push({level:'skip',key:'nocat',title:'Ohne Kategorie',text:'In diesen Namen steht keines der Kategorie-Wörter. Das kann gewollt sein (z. B. Komponenten-Tokens); sonst fehlt vorne die Art des Tokens.',items:noCat.map(t=>t.name)});
+  // 6. Gleicher Wert unter mehreren Namen
+  const byVal=new Map();
+  for(const t of list){const v=normValue(t.value);if(!v||isRef(t.value))continue;if(!byVal.has(v))byVal.set(v,[]);byVal.get(v).push(t);}
+  const dupKeys=new Set(dupGroups.map(g=>g.map(t=>t.i).join(',')));
+  const sameVal=[...byVal.entries()].filter(([v,g])=>g.length>1&&new Set(g.map(t=>mapped(t).join(' '))).size>1);
+  if(sameVal.length)findings.push({level:'skip',key:'samevalue',title:'Gleicher Wert, verschiedene Namen',text:'Kann gewollt sein (zwei Rollen, ein Wert). Wenn nicht: einen Namen behalten, den anderen als Verweis anlegen.',items:sameVal.map(([v,g])=>v+': '+g.map(t=>t.name).join(', '))});
+  // Umbenennungen (Kategorie an die häufigste Stelle rücken)
+  const fixed=t=>{const ws=mapped(t);const p=catPos[t.i];if(p<0||mainPos<0||p===mainPos||mainPos>=ws.length)return ws;const c=ws.splice(p,1)[0];ws.splice(mainPos,0,c);return ws;};
+  const renames=[];const targetNames=new Map();
+  for(const t of list){
+    const nn=joinWords(fixed(t),tStyle);
+    if(!targetNames.has(nn))targetNames.set(nn,[]);targetNames.get(nn).push(t);
+  }
+  for(const t of list){
+    const nn=joinWords(fixed(t),tStyle);
+    const group=targetNames.get(nn);
+    const why=[...(flagged.get(t.i)||[])];
+    if(t.style!==tStyle&&t.style!=='single'&&!why.includes('Schreibweise'))why.push('Zielschreibweise');
+    if(nn===t.name&&group.length===1)continue;
+    let action='rename';
+    if(group.length>1){
+      const vals=new Set(group.map(g=>normValue(g.value)).filter(Boolean));
+      const keeper=group.find(g=>g.name===nn)||group[0];
+      if(vals.size>1){action='conflict';why.push('wird gleich wie '+group.filter(g=>g!==t).map(g=>g.name).join(', '));}
+      else if(t!==keeper)action='merge';
+      else if(nn===t.name)continue;
+    }
+    renames.push({from:t.name,to:nn,action,why});
+  }
+  const clean=n-flagged.size;
+  return{n,findings,renames,targetStyle:tStyle,majorStyle:major,clean,score:n?Math.round(clean/n*100):100,canon};
+}
+function toCSV(renames){
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const act={rename:'umbenennen',merge:'zusammenlegen',conflict:'Konflikt'};
+  return ['alt;neu;aktion;grund',...renames.map(r=>[r.from,r.to,act[r.action],r.why.join(', ')].map(q).join(';'))].join('\n');
+}
+function toJSON(renames){
+  const o={};for(const r of renames)if(r.action!=='conflict')o[r.from]=r.to;
+  const c=renames.filter(r=>r.action==='conflict').map(r=>r.from);
+  return JSON.stringify(c.length?{umbenennen:o,von_hand_klaeren:c}:o,null,2);
+}
+// CORE-END
+const SAMPLE=['color.brand.primary: #0057b8','brand-primary: #0057b8','brandPrimary: #0057b8','color.bg.default: #ffffff','color.background.subtle: #f5f5f5','color.background.muted: #eeeeee','color.text.default: #1a1a1a','color.text.Default: #222222','color.txt.subtle: #5e5e5a','text.color.inverse: #ffffff','color.border.default: #d9d9d4','color.feedback.error: #b3261e','color.feedback.danger-subtle: #fbe9e7','color.feedback.success: #1d7a3a','color.btn.primary.bg: #0057b8','color.button.primary.background-hover: #00468f','Color_Surface_Raised: #ffffff','spacing.small: 8px','space.medium: 16px','spacing.large: 24px','radius.default: 4px','radius.pill: 999px'].join('\n');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let last=null;
+function run(focus=true){
+  $('#msg').textContent='';
+  const p=parseInput($('#input').value);
+  if(!p.tokens.length){$('#msg').textContent=p.errors[0]||'Keine Namen gelesen. Bitte einen Namen pro Zeile eintragen, z. B. „color.text.default: #1a1a1a“.';$('#out').hidden=true;return;}
+  const a=analyze(p.tokens,$('#vocab').value,$('#style').value);last=a;
+  const bad=a.findings.filter(f=>f.level==='bad').length,warn=a.findings.filter(f=>f.level==='warn').length;
+  $('#stats').innerHTML=[['Namen',a.n],['ohne Befund',a.clean+' ('+a.score+' %)'],['Probleme',bad+warn],['Umbenennungen',a.renames.length]].map(([l,v])=>'<div class="card"><p class="score">'+v+'</p><p>'+l+'</p></div>').join('');
+  const errs=p.errors.map(l=>({level:'warn',title:'Zeile nicht gelesen',text:l,items:[]}));
+  const all=[...a.findings.filter(f=>f.level==='bad'),...a.findings.filter(f=>f.level==='warn'),...errs,...a.findings.filter(f=>f.level==='skip')];
+  $('#findings').innerHTML=(bad+warn?'':'<li><span class="tag ok">Einheitlich</span>Keine gemischten Schreibweisen, Synonyme oder Doppelten gefunden.</li>')+all.map(f=>'<li><span class="tag '+f.level+'">'+esc(f.title)+'</span>'+esc(f.text)+(f.items&&f.items.length?'<ul>'+f.items.map(x=>'<li class="m">'+esc(x)+'</li>').join('')+'</ul>':'')+'</li>').join('');
+  $('#renameIntro').textContent='Zielschreibweise: '+styleLabel(a.targetStyle)+(($('#style').value==='auto')?' (wie die meisten deiner Namen)':'')+'. „Zusammenlegen“ heißt: Der Name wäre danach doppelt und hat denselben Wert, einer reicht. „Konflikt“ heißt: gleicher Name, aber andere Werte, bitte selbst entscheiden.';
+  const act={rename:['ok','umbenennen'],merge:['warn','zusammenlegen'],conflict:['bad','Konflikt']};
+  $('#renames').innerHTML=a.renames.length?a.renames.map(r=>'<tr><td class="m">'+esc(r.from)+'</td><td class="m">'+esc(r.to)+'</td><td><span class="tag '+act[r.action][0]+'">'+act[r.action][1]+'</span>'+esc(r.why.join(', '))+'</td></tr>').join(''):'<tr><td colspan="3">Nichts umzubenennen.</td></tr>';
+  showCode();$('#out').hidden=false;if(focus)$('#outTitle').focus();
+}
+function showCode(){if(!last)return;$('#code').textContent=$('#fmt').value==='csv'?toCSV(last.renames):toJSON(last.renames);$('#copyMsg').textContent='';}
+$('#fmt').onchange=showCode;
+$('#style').onchange=()=>{if(last)run(false);};
+$('#run').onclick=()=>run();
+$('#sample').onclick=()=>{$('#input').value=SAMPLE;run();};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#code').textContent);$('#copyMsg').textContent='Kopiert.';}catch{$('#copyMsg').textContent='Kopieren nicht möglich, bitte von Hand markieren.';}};
+$('#vocab').value=DEFAULT_VOCAB;
+if(new URLSearchParams(location.search).has('beispiel')){$('#input').value=SAMPLE;run(false);}
+</script>
+</body>
+</html>

@@ -20,3 +20,9 @@ Entscheidet der Mensch. Je Eintrag: Weg, Lücke, nächster Schritt.
 - **Technik:** `ComponentSetNode.componentPropertyDefinitions` und `variantProperties` je Variante; kaputte Namen erkennt man am Layernamen. Kernlogik `analyze()` aus Tool 006 ist reine Funktion und braucht nur die Namen.
 - **Monetarisierung:** frei für ein Set, Pro für ganze Dateien/Libraries, gespeicherte Ausnahme-Regeln und Platzhalter-Varianten anlegen.
 - **Nächster Schritt:** figma.com/community nach „variant audit“, „missing variants“ durchsuchen; dann Prototyp, der das ausgewählte Set prüft.
+
+## 010 Token-Namen-Prüfer → Figma-Plugin „Variablen-Hygiene“
+- **Lücke:** Figmas AI Variable Namer schlägt Namen vor, Code-Linter prüfen Schreibweise; eine Prüfung gegen ein Team-Vokabular (Synonyme, Kategorie-Stellung) mit Umbenennungsliste habe ich nicht gefunden (eine Suche, nicht erschöpfend). Forum 54261 (Mai 2026) ist Marktforschung eines Dritten für ein ähnliches Plugin: Wettbewerb möglich, Bedarf aber belegt.
+- **Technik:** `figma.variables.getLocalVariablesAsync()` liefert Namen und `valuesByMode`; Umbenennen über `variable.name`. Achtung: Umbenennen ändert Code-Syntax und Abnehmer-Bezüge nicht automatisch, Plugin muss `codeSyntax` mitziehen und vor dem Publish warnen. Kernlogik `analyze()` aus Tool 010 ist reine Funktion.
+- **Monetarisierung:** frei für Prüfung, Pro für geteilte Team-Wortliste, Umbenennen per Klick und Bericht.
+- **Nächster Schritt:** figma.com/community nach „variable naming lint“ durchsuchen; Wortliste je Team als JSON-Format festlegen.
