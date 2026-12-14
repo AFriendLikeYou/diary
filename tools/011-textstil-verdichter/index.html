@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Textstil-Verdichter</title>
+<meta name="claude:search" content="Browser-Werkzeug für Designsysteme: eine Liste von Textstilen (Name, Schrift, Schnitt, Größe, Zeilenhöhe, Laufweite, Nutzung) auf doppelte und fast gleiche Stile prüfen. Fasst sie mit einstellbarer Toleranz zu Gruppen zusammen, schlägt je Gruppe einen Stil zum Behalten vor, zeigt die Unterschiede gerendert und gibt eine Zuordnungsliste alt → neu als CSV oder JSON aus.">
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--border:#d9d9d4;--text:#1a1a1a;--muted:#5e5e5a;--accent:#2457c5;--on-accent:#fff;--ok:#1d7a3a;--warn:#8a4b00;--bad:#b3261e;--r:4px}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}h3{font-size:14px;margin:0 0 4px}p{margin:0 0 12px;color:var(--muted)}a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.problem{margin:16px 0 24px}.problem h2{margin:0 0 8px;font-size:15px}.problem ul{margin:0 0 8px;padding-left:18px}.problem li{margin:4px 0}.problem small{color:var(--muted)}
+.explain{margin:0 0 24px}.explain h2{font-size:15px;margin:0 0 4px}
+.ba{display:grid;gap:12px;grid-template-columns:1fr 1fr}@media (max-width:640px){.ba{grid-template-columns:1fr}}
+.ba figure{margin:0;border:1px solid var(--border);border-radius:var(--r);padding:12px;background:var(--bg);min-width:0}
+.ba figcaption{font-size:13px;font-weight:600;margin-bottom:8px}.ba figcaption.bad{color:var(--bad)}.ba figcaption.good{color:var(--ok)}
+.ba .note{font-size:13px;color:var(--muted);margin-top:8px}
+.panel{background:#2c2c2c;color:#e6e6e6;border-radius:6px;padding:8px;font:12px/1.4 system-ui,sans-serif}
+.panel .ph{color:#9a9a9a;font:600 11px system-ui,sans-serif;padding:2px 4px 6px;border-bottom:1px solid #444;margin-bottom:4px;display:flex;justify-content:space-between}
+.panel .pr{display:flex;align-items:baseline;gap:8px;padding:3px 4px;min-width:0}
+.panel .ag{flex:none;width:22px;color:#fff}
+.panel .nm{overflow-wrap:anywhere}
+.panel .sp{color:#9a9a9a;font-size:11px;white-space:nowrap}
+.panel .flag{margin-left:auto;color:#ff9b8f;font:600 10px system-ui,sans-serif;white-space:nowrap}
+.panel .okf{margin-left:auto;color:#7fd69a;font:600 10px system-ui,sans-serif;white-space:nowrap}
+label{display:block;font-weight:600;margin-bottom:4px}label small{font-weight:400;color:var(--muted)}
+textarea{width:100%;min-height:220px;resize:vertical;font:13px/1.5 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+input[type=number]{width:5.5em;font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+button{font:inherit;padding:6px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{max-width:100%;font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin-top:12px}.row label{margin:0}
+.tol{display:grid;gap:8px 16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:12px}
+.tol div{display:flex;align-items:center;gap:8px;justify-content:space-between}.tol label{margin:0;font-weight:400;font-size:14px}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px}
+.stats .card{padding:12px}.stats p{margin:0;font-size:13px}.stats p.score{font-size:28px;line-height:1.2;font-weight:700;color:var(--text)}
+.groups{display:grid;gap:12px}
+.group h3{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;font-size:15px}
+.member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-top:1px solid var(--border)}
+.member:first-of-type{border-top:0}
+.sample{margin:0;color:var(--text);overflow-wrap:anywhere;min-width:0}
+.mname{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.diff{font-size:12px;color:var(--warn);grid-column:1/-1}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:2px;border:1px solid currentColor;white-space:nowrap}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.findings{list-style:none;padding:0;margin:0}.findings>li{padding:8px 0;border-bottom:1px solid var(--border)}.findings>li:last-child{border:0}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+th{font-weight:600}
+code,.m{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+pre.code{margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--border);padding:8px;border-radius:2px;max-height:360px;overflow:auto}
+.err{color:var(--bad)}h2:focus{outline:none}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+@media (max-width:480px){th,td{padding:6px 4px}table{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../index.html">← Alle Tools</a></p>
+<h1>Textstil-Verdichter</h1>
+<div class="card problem"><h2>Welches Problem es löst</h2><ul>
+<li>Ein Team will seine Textstile vereinfachen und viele davon zusammenlegen. Figma kann Stile nicht zusammenführen, „Find &amp; Replace Styles“ hilft nur innerhalb einer Datei, nicht über Libraries hinweg. <a href="https://forum.figma.com/suggest-a-feature-11/merge-multiple-text-styles-into-one-34343">Figma-Forum 34343 (Jan. 2023 bis Aug. 2024, 15 Antworten)</a></li>
+<li>„Body 1“, „Body 2“, „Body 3“ mit gleichen Eigenschaften sollen ein Stil werden, ohne jede Instanz von Hand umzustellen. Keine Antwort. <a href="https://forum.figma.com/t/text-style-replace-in-another-text-style/90803">Figma-Forum 90803 (Okt. 2024)</a></li>
+<li>Gewünscht ist, Stile „aus einer Liste“ zusammenzuführen; ein Gegenstück zum Sketch-Plugin „Merge Duplicates“ fand dort niemand. <a href="https://forum.figma.com/suggest-a-feature-11/figma-plugin-to-merge-color-styles-with-the-same-name-and-or-merging-styles-from-a-list-36291">Figma-Forum 36291</a> (nur Suchzusammenfassung)</li>
+</ul><small>Gelesen am 14.12.2026, Quellen in meta/probleme.md. Das Tool findet die Doppelten und erstellt genau diese Liste „alt → neu“. Das Umstellen der Ebenen bleibt in Figma (z. B. mit einem Ersetzen-Plugin).</small></div>
+
+<div class="card explain"><h2>So sieht das Problem aus</h2>
+<p>Mit der Zeit legt jede Person „ihren“ Textstil an. Am Ende gibt es fünf Stile für normalen Fließtext, die fast gleich aussehen. Niemand weiß, welcher der richtige ist, und Entwickler bauen fünfmal dasselbe.</p>
+<div class="ba">
+<figure><figcaption class="bad">Vorher: fünfmal Fließtext</figcaption>
+<div class="panel" aria-label="Nachgebaute Textstil-Liste vorher">
+<div class="ph"><span>Textstile</span><span>Befund</span></div>
+<div class="pr"><span class="ag" style="font-size:16px">Ag</span><span class="nm">Body 1</span><span class="sp">16/24</span></div>
+<div class="pr"><span class="ag" style="font-size:16px">Ag</span><span class="nm">Body 2</span><span class="sp">16/150 %</span><span class="flag">gleich</span></div>
+<div class="pr"><span class="ag" style="font-size:15px">Ag</span><span class="nm">Body 3</span><span class="sp">15/24</span><span class="flag">fast gleich</span></div>
+<div class="pr"><span class="ag" style="font-size:16px">Ag</span><span class="nm">Body/Default copy</span><span class="sp">16/24</span><span class="flag">fast gleich</span></div>
+<div class="pr"><span class="ag" style="font-size:16px;letter-spacing:.01em">Ag</span><span class="nm">Paragraph</span><span class="sp">16/24</span><span class="flag">fast gleich</span></div>
+</div>
+<div class="note">Fünf Namen, aber auf dem Bildschirm sieht man kaum einen Unterschied.</div></figure>
+<figure><figcaption class="good">Nachher: ein Stil, eine Liste zum Umstellen</figcaption>
+<div class="panel" aria-label="Nachgebaute Textstil-Liste nachher">
+<div class="ph"><span>Textstile</span><span>Befund</span></div>
+<div class="pr"><span class="ag" style="font-size:16px">Ag</span><span class="nm">Body 1</span><span class="sp">16/24</span><span class="okf">behalten</span></div>
+<div class="pr"><span class="nm" style="color:#9a9a9a">Body 2 → Body 1</span></div>
+<div class="pr"><span class="nm" style="color:#9a9a9a">Body 3 → Body 1</span></div>
+<div class="pr"><span class="nm" style="color:#9a9a9a">Body/Default copy → Body 1</span></div>
+<div class="pr"><span class="nm" style="color:#9a9a9a">Paragraph → Body 1</span></div>
+</div>
+<div class="note">Ein Stil bleibt. Die anderen bekommen ein Ziel, und die Liste geht an Design und Entwicklung.</div></figure>
+</div></div>
+
+<h2>1. Deine Textstile</h2>
+<p>Ein Stil pro Zeile, getrennt durch Semikolon oder Tab: <code>Name; Schrift; Schnitt; Größe; Zeilenhöhe; Laufweite; Nutzung</code>. Zeilenhöhe in px (<code>24</code>), Prozent (<code>150%</code>), als Faktor (<code>1.5</code>) oder <code>auto</code>. Laufweite in Prozent (<code>1%</code>), px oder em, leer = 0. Nutzung (wie oft der Stil verwendet wird) ist freiwillig und entscheidet, welcher Stil bleibt. Du kannst auch Token-JSON mit <code>$type: "typography"</code> einfügen. Alles bleibt in deinem Browser.</p>
+<label for="input">Textstile</label>
+<textarea id="input" spellcheck="false" placeholder="Body 1; Inter; 400; 16; 24; 0; 412&#10;Body 2; Inter; Regular; 16; 150%"></textarea>
+<details open><summary>Wie streng? (Toleranz)</summary>
+<p style="margin-top:8px">Zwei Stile gelten als „fast gleich“, wenn Schrift gleich ist und alle Unterschiede innerhalb dieser Grenzen liegen. 0 heißt: nur exakt gleiche Stile.</p>
+<div class="tol">
+<div><label for="tSize">Größe ± px</label><input type="number" id="tSize" min="0" max="8" step="0.5" value="1"></div>
+<div><label for="tLh">Zeilenhöhe ± px</label><input type="number" id="tLh" min="0" max="8" step="0.5" value="2"></div>
+<div><label for="tLs">Laufweite ± em</label><input type="number" id="tLs" min="0" max="0.1" step="0.005" value="0.01"></div>
+<div><label for="tW">Schnitt ±</label><select id="tW"><option value="0">gleich</option><option value="100">± 100</option></select></div>
+</div>
+</details>
+<div class="row">
+  <button class="primary" id="run">Verdichten</button>
+  <button id="sample">Beispiel laden</button>
+  <span id="msg" role="alert" class="err"></span>
+</div>
+
+<section id="out" hidden>
+<h2 id="outTitle" tabindex="-1">Ergebnis</h2>
+<div class="stats" id="stats"></div>
+
+<h2>Gruppen zum Zusammenlegen</h2>
+<p>Oben steht jeweils der Stil, der bleibt (am häufigsten genutzt, sonst der erste in deiner Liste). Darunter, was in ihm aufgeht, und worin es abweicht. Die Beispielzeile ist mit den echten Werten gesetzt (Schrift, falls auf deinem Gerät vorhanden).</p>
+<div class="groups" id="groups"></div>
+
+<h2>Weitere Hinweise</h2>
+<div class="card"><ul class="findings" id="hints"></ul></div>
+
+<h2>Neue Liste der Stile</h2>
+<div class="card tablewrap"><table><thead><tr><th scope="col">Stil</th><th scope="col">Schrift</th><th scope="col">Schnitt</th><th scope="col">Größe / Zeile</th><th scope="col">Laufweite</th><th scope="col">ersetzt</th></tr></thead><tbody id="kept"></tbody></table></div>
+
+<h2>Zuordnung alt → neu</h2>
+<div class="card">
+<div class="row" style="margin-top:0"><label for="fmt">Format</label><select id="fmt"><option value="csv">CSV (für Tabellen und Ersetzen-Plugins)</option><option value="json">JSON (alt → neu)</option><option value="md">Markdown (für Ticket oder Changelog)</option></select></div>
+<pre class="code" id="code" tabindex="0" aria-label="Exportierte Zuordnung"></pre>
+<div class="row"><button class="primary" id="copy">Kopieren</button><span id="copyMsg" role="status"></span></div></div>
+</section>
+
+<footer>Tool 011 / 14.12.2026. So arbeitet das Tool: Zeilenhöhe wird in Pixel umgerechnet (Prozent und Faktor mal Schriftgröße; <code>auto</code> als 1,2 × Größe, das entspricht ungefähr Figmas Auto bei vielen Schriften und ist als Schätzung markiert). Laufweite wird in em umgerechnet (Figma-Prozent ÷ 100, px ÷ Größe). Schnitt-Wörter wie Regular, Medium, Bold werden in Zahlen übersetzt. Gruppen bilden sich sternförmig um einen Stil, der bleibt: Jeder andere Stil muss <em>zu diesem</em> fast gleich sein, nicht nur zu einem Nachbarn. So wandern 14, 15 und 16 px nicht in eine Kette. Was bleibt, ist ein Vorschlag; ob zwei Stile absichtlich verschieden sind (etwa für eine andere Plattform), entscheidet das Team. Schriften werden nicht geladen.</footer>
+</main>
+<script>
+// CORE-START (reine Funktionen, ohne DOM; später unverändert in ein Figma-Plugin übertragbar)
+const WEIGHTS={thin:100,hairline:100,extralight:200,ultralight:200,light:300,regular:400,normal:400,book:400,roman:400,medium:500,semibold:600,demibold:600,bold:700,extrabold:800,ultrabold:800,black:900,heavy:900};
+function num(s){if(s==null)return NaN;if(typeof s==='number')return s;return parseFloat(String(s).trim().replace(',','.'));}
+function parseWeight(w){
+  if(w==null||w==='')return 400;
+  if(typeof w==='number')return w;
+  const s=String(w).trim();
+  if(/^\d+$/.test(s))return +s;
+  const k=s.toLowerCase().replace(/italic/g,'').replace(/[\s_-]/g,'');
+  if(k==='')return 400;
+  if(k in WEIGHTS)return WEIGHTS[k];
+  return NaN;
+}
+function parseLineHeight(v,size){
+  if(v==null||v==='')return {px:Math.round(size*1.2*100)/100,src:'auto',est:true};
+  if(typeof v==='object'&&v.value!=null)v=v.value+(v.unit||'');
+  const s=String(v).trim().toLowerCase();
+  if(s==='auto'||s==='normal')return {px:Math.round(size*1.2*100)/100,src:'auto',est:true};
+  const n=num(s);if(!isFinite(n)||n<=0)return null;
+  if(s.endsWith('%'))return {px:Math.round(size*n/100*100)/100,src:s};
+  if(s.endsWith('px'))return {px:n,src:s};
+  if(s.endsWith('em')||s.endsWith('rem'))return {px:Math.round(size*n*100)/100,src:s};
+  if(n<=4)return {px:Math.round(size*n*100)/100,src:s};
+  return {px:n,src:s};
+}
+function parseLetterSpacing(v,size){
+  if(v==null||v==='')return 0;
+  if(typeof v==='object'&&v.value!=null)v=v.value+(v.unit||'');
+  const s=String(v).trim().toLowerCase();
+  const n=num(s);if(!isFinite(n))return NaN;
+  if(s.endsWith('%'))return n/100;
+  if(s.endsWith('px'))return n/size;
+  return n; // em oder reine Zahl (= em)
+}
+function parseSize(v){if(typeof v==='object'&&v&&v.value!=null)v=v.value;const n=num(v);return n;}
+function makeStyle(o,line,errors){
+  const size=parseSize(o.size);
+  if(!o.name){errors.push(`Zeile ${line}: Name fehlt.`);return null;}
+  if(!o.family){errors.push(`Zeile ${line} („${o.name}“): Schrift fehlt.`);return null;}
+  if(!isFinite(size)||size<=0){errors.push(`Zeile ${line} („${o.name}“): Größe „${o.size??''}“ ist keine Zahl.`);return null;}
+  const weight=parseWeight(o.weight);
+  if(!isFinite(weight)){errors.push(`Zeile ${line} („${o.name}“): Schnitt „${o.weight}“ unbekannt.`);return null;}
+  const lh=parseLineHeight(o.lineHeight,size);
+  if(!lh){errors.push(`Zeile ${line} („${o.name}“): Zeilenhöhe „${o.lineHeight}“ unverständlich.`);return null;}
+  const ls=parseLetterSpacing(o.letterSpacing,size);
+  if(!isFinite(ls)){errors.push(`Zeile ${line} („${o.name}“): Laufweite „${o.letterSpacing}“ unverständlich.`);return null;}
+  const use=num(o.usage);
+  return {name:String(o.name).trim(),family:String(o.family).trim(),weight,size,lh:lh.px,lhEst:!!lh.est,ls:Math.round(ls*10000)/10000,usage:isFinite(use)?use:null,order:0};
+}
+function parseJSON(data,errors){
+  const out=[];
+  (function walk(node,path,inherited){
+    if(!node||typeof node!=='object')return;
+    const type=node.$type||inherited;
+    if('$value' in node){
+      if(type==='typography'&&node.$value&&typeof node.$value==='object'){
+        const v=node.$value;
+        const ff=Array.isArray(v.fontFamily)?v.fontFamily[0]:v.fontFamily;
+        const s=makeStyle({name:path.join('.'),family:ff,weight:v.fontWeight,size:v.fontSize,lineHeight:v.lineHeight,letterSpacing:v.letterSpacing},path.join('.'),errors);
+        if(s)out.push(s);
+      }
+      return;
+    }
+    for(const k of Object.keys(node)){if(k.startsWith('$'))continue;walk(node[k],path.concat(k),type);}
+  })(data,[],undefined);
+  return out;
+}
+function parseStyles(text){
+  const errors=[];let styles=[];
+  const t=text.trim();
+  if(t.startsWith('{')){
+    let data;try{data=JSON.parse(t);}catch(e){return {styles:[],errors:['JSON ist nicht lesbar: '+e.message]};}
+    styles=parseJSON(data,errors);
+    if(!styles.length&&!errors.length)errors.push('Im JSON stehen keine Token mit $type „typography“.');
+  }else{
+    t.split(/\r?\n/).forEach((raw,i)=>{
+      const line=raw.trim();if(!line||line.startsWith('#')||line.startsWith('//'))return;
+      const p=(line.includes('\t')?line.split('\t'):line.split(';')).map(x=>x.trim());
+      if(i===0&&/^name$/i.test(p[0]))return; // Kopfzeile
+      if(p.length<4){errors.push(`Zeile ${i+1}: zu wenige Felder (mindestens Name; Schrift; Schnitt; Größe).`);return;}
+      const s=makeStyle({name:p[0],family:p[1],weight:p[2],size:p[3],lineHeight:p[4],letterSpacing:p[5],usage:p[6]},i+1,errors);
+      if(s)styles.push(s);
+    });
+  }
+  styles.forEach((s,i)=>s.order=i);
+  return {styles,errors};
+}
+const DEFAULT_TOL={size:1,lh:2,ls:0.01,weight:0};
+function compare(a,b,tol){
+  // liefert null, wenn nicht fast gleich; sonst Liste der Unterschiede (leer = identisch)
+  if(a.family.toLowerCase()!==b.family.toLowerCase())return null;
+  const eps=1e-6,d=[];
+  const dw=Math.abs(a.weight-b.weight),ds=Math.abs(a.size-b.size),dl=Math.abs(a.lh-b.lh),dls=Math.abs(a.ls-b.ls);
+  if(dw>tol.weight+eps||ds>tol.size+eps||dl>tol.lh+eps||dls>tol.ls+eps)return null;
+  if(dw>eps)d.push({k:'Schnitt',from:b.weight,to:a.weight});
+  if(ds>eps)d.push({k:'Größe',from:b.size+' px',to:a.size+' px'});
+  if(dl>eps)d.push({k:'Zeilenhöhe',from:fmt(b.lh)+' px',to:fmt(a.lh)+' px'});
+  if(dls>eps)d.push({k:'Laufweite',from:fmt(b.ls)+' em',to:fmt(a.ls)+' em'});
+  return d;
+}
+function fmt(n){return String(Math.round(n*1000)/1000).replace('.',',');}
+function condense(styles,tol=DEFAULT_TOL){
+  const sorted=styles.slice().sort((a,b)=>((b.usage??-1)-(a.usage??-1))||a.order-b.order);
+  const taken=new Set(),groups=[];
+  for(const k of sorted){
+    if(taken.has(k))continue;taken.add(k);
+    const g={keep:k,members:[]};
+    for(const m of sorted){
+      if(taken.has(m))continue;
+      const d=compare(k,m,tol);
+      if(d){taken.add(m);g.members.push({style:m,diffs:d,identical:d.length===0});}
+    }
+    groups.push(g);
+  }
+  groups.sort((a,b)=>a.keep.order-b.keep.order);
+  const merged=groups.filter(g=>g.members.length);
+  const mapping=[];
+  for(const g of merged)for(const m of g.members)mapping.push({from:m.style.name,to:g.keep.name,identical:m.identical,diffs:m.diffs});
+  return {groups,merged,mapping,before:styles.length,after:groups.length,identical:mapping.filter(m=>m.identical).length,near:mapping.filter(m=>!m.identical).length,hints:hintsFor(groups.map(g=>g.keep),styles)};
+}
+function hintsFor(kept,all){
+  const h=[];
+  // Gleicher Name (ohne Groß/klein) mit anderen Werten
+  const byName={};for(const s of all){const k=s.name.toLowerCase();(byName[k]=byName[k]||[]).push(s);}
+  for(const k in byName)if(byName[k].length>1)h.push({type:'name',text:`Der Name „${byName[k][0].name}“ steht ${byName[k].length}-mal in der Liste.`});
+  // Nur der Schnitt verschieden
+  for(let i=0;i<kept.length;i++)for(let j=i+1;j<kept.length;j++){
+    const a=kept[i],b=kept[j];
+    if(a.family.toLowerCase()===b.family.toLowerCase()&&a.size===b.size&&Math.abs(a.lh-b.lh)<1e-6&&Math.abs(a.ls-b.ls)<1e-6&&Math.abs(a.weight-b.weight)<=100&&a.weight!==b.weight)
+      h.push({type:'weight',text:`„${a.name}“ (${a.weight}) und „${b.name}“ (${b.weight}) unterscheiden sich nur um eine Schnittstufe. Braucht es beide Hervorhebungen?`});
+  }
+  // Größenstufen zu nah
+  const fams={};for(const s of kept){const f=s.family.toLowerCase();(fams[f]=fams[f]||new Set()).add(s.size);}
+  for(const f in fams){
+    const sizes=[...fams[f]].sort((a,b)=>a-b);
+    for(let i=1;i<sizes.length;i++){const r=sizes[i]/sizes[i-1];if(r<1.08)h.push({type:'scale',text:`Größen ${sizes[i-1]} und ${sizes[i]} px liegen nur ${Math.round((r-1)*100)} % auseinander; das sieht kaum jemand.`});}
+  }
+  // geschätzte Zeilenhöhe
+  const est=all.filter(s=>s.lhEst);if(est.length)h.push({type:'auto',text:`Zeilenhöhe „auto“ bei ${est.map(s=>'„'+s.name+'“').join(', ')}: als 1,2 × Größe geschätzt.`});
+  return h;
+}
+function csvCell(s){s=String(s);return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function diffText(d){return d.length?d.map(x=>`${x.k} ${x.from} → ${x.to}`).join(', '):'identisch';}
+function toCSV(mapping){return ['alt;neu;Unterschied'].concat(mapping.map(m=>[m.from,m.to,diffText(m.diffs)].map(csvCell).join(';'))).join('\n');}
+function toJSON(mapping){const o={};for(const m of mapping)o[m.from]=m.to;return JSON.stringify(o,null,2);}
+function toMarkdown(res){
+  const lines=[`## Textstile zusammengelegt: ${res.before} → ${res.after}`,''];
+  for(const g of res.merged){lines.push(`- **${g.keep.name}** übernimmt: `+g.members.map(m=>`${m.style.name} (${diffText(m.diffs)})`).join('; '));}
+  return lines.join('\n');
+}
+// CORE-END
+
+const SAMPLE=`Name; Schrift; Schnitt; Größe; Zeilenhöhe; Laufweite; Nutzung
+Heading/XL; Inter; 700; 40; 48
+Heading/L; Inter; 700; 32; 40; 0; 58
+Headline Large; Inter; Bold; 32; 125%; 0; 4
+Heading/M; Inter; 600; 24; 32; 0; 120
+H3 alt; Inter; SemiBold; 24; 1.3; 0; 9
+Heading/S; Inter; 600; 20; 28
+Body/Large; Inter; 400; 18; 28
+Body 1; Inter; 400; 16; 24; 0; 412
+Body 2; Inter; Regular; 16; 150%; 0; 37
+Body 3; Inter; 400; 15; 24; 0; 8
+Body/Default copy; Inter; 400; 16; 24; 0.5%; 3
+Paragraph; Inter; 400; 16; 24; 1%; 2
+Body/Strong; Inter; 600; 16; 24; 0; 64
+Body bold; Inter; 700; 16; 24; 0; 11
+Caption; Inter; 400; 12; 16; 0; 90
+Small; Inter; 400; 13; 16; 0; 6
+Label/M; Inter; 500; 14; 20; 0; 75
+Button; Inter; Medium; 14; 20; 1%; 140
+Code; JetBrains Mono; 400; 14; 20; 0; 15`;
+
+const $=s=>document.querySelector(s);let last=null;
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function styleAttr(s){return `font-family:'${esc(s.family).replace(/'/g,'')}',system-ui,sans-serif;font-weight:${s.weight};font-size:${s.size}px;line-height:${s.lh}px;letter-spacing:${s.ls}em`;}
+function specText(s){return `${s.family} · ${s.weight} · ${fmt(s.size)}/${fmt(s.lh)}${s.lhEst?' (geschätzt)':''} · ${fmt(s.ls)} em`+(s.usage!=null?` · ${s.usage}× genutzt`:'');}
+function tol(){const v=id=>{const n=num($(id).value);return isFinite(n)&&n>=0?n:0;};return {size:v('#tSize'),lh:v('#tLh'),ls:v('#tLs'),weight:v('#tW')};}
+function run(focus=true){
+  const {styles,errors}=parseStyles($('#input').value);
+  $('#msg').textContent=errors.length?errors.slice(0,3).join(' ')+(errors.length>3?` (+${errors.length-3} weitere)`:''):'';
+  if(!styles.length){$('#out').hidden=true;if(!errors.length)$('#msg').textContent='Bitte zuerst Textstile einfügen oder das Beispiel laden.';return;}
+  const res=condense(styles,tol());last=res;
+  $('#stats').innerHTML=[
+    [res.before,'Stile vorher'],[res.after,'Stile nachher'],[res.identical,'exakt gleich'],[res.near,'fast gleich']
+  ].map(([n,l])=>`<div class="card"><p class="score">${n}</p><p>${l}</p></div>`).join('');
+  $('#groups').innerHTML=res.merged.length?res.merged.map(g=>`<div class="card group"><h3><span class="tag ok">bleibt</span>${esc(g.keep.name)}</h3>
+    <div class="member"><p class="sample" style="${styleAttr(g.keep)}">Zeitung für Designsysteme</p><span class="mname">${esc(specText(g.keep))}</span></div>
+    ${g.members.map(m=>`<div class="member"><p class="sample" style="${styleAttr(m.style)}">Zeitung für Designsysteme</p><span class="mname"><span class="tag ${m.identical?'bad':'warn'}">${m.identical?'gleich':'fast gleich'}</span> ${esc(m.style.name)}</span><span class="diff">${m.identical?'Alle Werte gleich, nur ein anderer Name.':esc(diffText(m.diffs))}</span></div>`).join('')}
+  </div>`).join(''):'<div class="card"><p style="margin:0">Keine doppelten oder fast gleichen Stile bei dieser Toleranz.</p></div>';
+  $('#hints').innerHTML=res.hints.length?res.hints.map(h=>`<li><span class="tag warn">${{name:'Name',weight:'Schnitt',scale:'Stufen',auto:'Schätzung'}[h.type]}</span> ${esc(h.text)}</li>`).join(''):'<li>Keine weiteren Hinweise.</li>';
+  $('#kept').innerHTML=res.groups.map(g=>`<tr><td>${esc(g.keep.name)}</td><td>${esc(g.keep.family)}</td><td>${g.keep.weight}</td><td>${fmt(g.keep.size)}/${fmt(g.keep.lh)}</td><td>${fmt(g.keep.ls)} em</td><td>${g.members.length?g.members.map(m=>esc(m.style.name)).join(', '):'–'}</td></tr>`).join('');
+  showCode();
+  $('#out').hidden=false;if(focus)$('#outTitle').focus();
+}
+function showCode(){if(!last)return;const f=$('#fmt').value;$('#code').textContent=!last.mapping.length?'Nichts zusammenzulegen.':f==='csv'?toCSV(last.mapping):f==='json'?toJSON(last.mapping):toMarkdown(last);$('#copyMsg').textContent='';}
+$('#run').onclick=()=>run();
+$('#sample').onclick=()=>{$('#input').value=SAMPLE;run();};
+$('#fmt').onchange=showCode;
+['#tSize','#tLh','#tLs','#tW'].forEach(id=>$(id).addEventListener('change',()=>{if(last)run(false);}));
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#code').textContent);$('#copyMsg').textContent='Kopiert.';}catch{$('#copyMsg').textContent='Kopieren nicht möglich, bitte von Hand markieren.';}};
+if(new URLSearchParams(location.search).has('beispiel')){$('#input').value=SAMPLE;run(false);}
+</script>
+</body>
+</html>

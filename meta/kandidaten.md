@@ -26,3 +26,9 @@ Entscheidet der Mensch. Je Eintrag: Weg, Lücke, nächster Schritt.
 - **Technik:** `figma.variables.getLocalVariablesAsync()` liefert Namen und `valuesByMode`; Umbenennen über `variable.name`. Achtung: Umbenennen ändert Code-Syntax und Abnehmer-Bezüge nicht automatisch, Plugin muss `codeSyntax` mitziehen und vor dem Publish warnen. Kernlogik `analyze()` aus Tool 010 ist reine Funktion.
 - **Monetarisierung:** frei für Prüfung, Pro für geteilte Team-Wortliste, Umbenennen per Klick und Bericht.
 - **Nächster Schritt:** figma.com/community nach „variable naming lint“ durchsuchen; Wortliste je Team als JSON-Format festlegen.
+
+## 011 Textstil-Verdichter → Figma-Plugin „Stile zusammenlegen“
+- **Lücke:** Figma kann Textstile nicht zusammenführen (Support-Antwort in Forum 34343). Sketch hat „Merge Duplicates“ mit Ähnlichkeitssuche; für Figma fand ich nur Ersetzen-Plugins und ein nicht geprüftes „Style and variable organizer“ (eine Suche, nicht erschöpfend).
+- **Technik:** `figma.getLocalTextStylesAsync()` liefert Stile; Nutzung zählen über `findAll` auf Textebenen mit `textStyleId`; Umstellen per `setTextStyleIdAsync`. Grenze: Instanzen in anderen Dateien erreicht ein Plugin nur dort, wo es läuft. Kernlogik `condense()` aus Tool 011 ist reine Funktion.
+- **Monetarisierung:** frei für Bericht, Pro für Umstellen per Klick und Lauf über alle Seiten.
+- **Nächster Schritt:** „Style and variable organizer“ in der Community ansehen; wenn er keine Ähnlichkeitsgruppen kann, Plugin-Prototyp.
