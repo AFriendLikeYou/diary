@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schatten-Stufen-Prüfer</title>
+<meta name="claude:search" content="Browser-Werkzeug für Designsysteme: Schatten-Tokens (CSS box-shadow oder DTCG shadow) als Höhenstufen prüfen. Zeigt jede Stufe auf heller und dunkler Fläche, prüft Reihenfolge, Lichtrichtung, Deckkraft und Sichtbarkeit im Dunkelmodus, schlägt hellere Flächen für den Dunkelmodus vor und gibt CSS oder DTCG aus. Mit Sortierspiel: Welche Karte liegt höher?">
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--border:#d9d9d4;--text:#1a1a1a;--muted:#5e5e5a;--accent:#2457c5;--on-accent:#fff;--ok:#1d7a3a;--warn:#8a4b00;--bad:#b3261e;--r:4px}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--surface:#252524;--border:#3d3d3b;--text:#ecece8;--muted:#a8a8a2;--accent:#7fa4ff;--on-accent:#111;--ok:#5cc47e;--warn:#e0a54a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}h3{font-size:14px;margin:0 0 4px}p{margin:0 0 12px;color:var(--muted)}a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.problem{margin:16px 0 24px}.problem h2{margin:0 0 8px;font-size:15px}.problem ul{margin:0 0 8px;padding-left:18px}.problem li{margin:4px 0}.problem small{color:var(--muted)}
+.explain{margin:0 0 24px}.explain h2{font-size:15px;margin:0 0 4px}
+.ba{display:grid;gap:12px;grid-template-columns:1fr 1fr}@media (max-width:640px){.ba{grid-template-columns:1fr}}
+.ba figure{margin:0;border:1px solid var(--border);border-radius:var(--r);padding:12px;background:var(--bg);min-width:0}
+.ba figcaption{font-size:13px;font-weight:600;margin-bottom:8px}.ba figcaption.bad{color:var(--bad)}.ba figcaption.good{color:var(--ok)}
+.ba .note{font-size:13px;color:var(--muted);margin-top:8px}
+.demo{display:grid;grid-template-columns:1fr 1fr;border-radius:var(--r);overflow:hidden}
+.demo>div{padding:18px 12px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.demo .chip{width:100%;max-width:150px;border-radius:6px;padding:8px;font:600 11px system-ui,sans-serif;text-align:center}
+.demo .light{background:#f4f4f2}.demo .light .chip{background:#fff;color:#333}
+.demo .dark{background:#121212}.demo .dark .chip{color:#ddd}
+label{display:block;font-weight:600;margin-bottom:4px}label small{font-weight:400;color:var(--muted)}
+textarea{width:100%;min-height:170px;resize:vertical;font:13px/1.5 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+input[type=text]{width:8.5em;font:13px ui-monospace,Menlo,monospace;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+button{font:inherit;padding:6px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{max-width:100%;font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin-top:12px}.row label{margin:0}
+.surf{display:grid;gap:8px 16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:12px}
+.surf div{display:flex;align-items:center;gap:8px}.surf label{margin:0;font-weight:400;font-size:14px;flex:1}
+.sw{width:22px;height:22px;border-radius:3px;border:1px solid var(--border);flex:none}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px}
+.stats .card{padding:12px}.stats p{margin:0;font-size:13px}.stats p.score{font-size:28px;line-height:1.2;font-weight:700;color:var(--text)}
+.stage{display:grid;grid-template-columns:1fr 1fr;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
+.stage>div{padding:20px 14px 28px;display:grid;gap:26px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));align-content:start}
+.stage h3{grid-column:1/-1;margin:0;font-size:13px}
+.lvl{border-radius:8px;padding:12px 8px;min-height:74px;font:12px/1.35 system-ui,sans-serif;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.lvl b{font-size:13px;overflow-wrap:anywhere}
+@media (max-width:560px){.stage{grid-template-columns:1fr}}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:2px;border:1px solid currentColor;white-space:nowrap}
+.info{color:var(--muted)}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.findings{list-style:none;padding:0;margin:0}.findings>li{padding:8px 0;border-bottom:1px solid var(--border)}.findings>li:last-child{border:0}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+th{font-weight:600}
+code,.m{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+pre.code{margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--border);padding:8px;border-radius:2px;max-height:360px;overflow:auto}
+.err{color:var(--bad)}h2:focus{outline:none}
+.game{border-radius:var(--r);padding:20px 14px 28px;display:grid;gap:26px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));border:1px solid var(--border)}
+.game button.lvl{border:0;cursor:pointer;width:100%;font:12px/1.35 system-ui,sans-serif}
+.game button.lvl:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.game button.lvl[disabled]{cursor:default}
+.pick{font:700 20px system-ui,sans-serif}
+@media (prefers-reduced-motion:no-preference){.game button.lvl{transition:transform .15s ease-out}.game button.lvl:active{transform:scale(.97)}}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+@media (max-width:480px){th,td{padding:6px 4px}table{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../index.html">← Alle Tools</a></p>
+<h1>Schatten-Stufen-Prüfer</h1>
+<div class="card problem"><h2>Welches Problem es löst</h2><ul>
+<li>Schatten sollen sich zwischen Hell- und Dunkelmodus ändern (andere Farbe, andere Deckkraft), aber in Figma muss man dafür Effekt-Stile von Hand umschalten oder Komponenten doppelt bauen. <a href="https://forum.figma.com/t/how-to-use-variables-for-shadows/45895">Figma-Forum 45895 (ab Juni 2023, 17 Antworten)</a>, <a href="https://forum.figma.com/suggest-a-feature-11/variables-in-effects-shadows-blurs-26086">Figma-Forum 26086 (Aug. 2023 bis Sep. 2024)</a>, <a href="https://forum.figma.com/suggest-a-feature-11/effects-shadows-blurs-in-variables-52873">Figma-Forum 52873 (Apr. 2026)</a></li>
+<li>Fünf einzeln eingestellte Schatten wirken nicht wie ein System: Licht fällt aus verschiedenen Richtungen, Unschärfe-Stufen sind geraten, zu viel Deckkraft sieht aus wie ein grauer Kasten. <a href="https://dev.to/anatoliiskuba/why-your-five-shadows-dont-look-like-one-system-147a">DEV, Aug. 2026</a></li>
+<li>Im Dunkelmodus sind Schatten kaum zu sehen; Höhe muss dort zusätzlich über hellere Flächen gezeigt werden, gepaart mit dem Schatten. <a href="https://atlassian.design/foundations/elevation">Atlassian Design System: Elevation</a></li>
+<li>Mehrschichtige Schatten sind als Tokens umständlich, und Werkzeuge stolpern über die Liste der Ebenen. <a href="https://lists.w3.org/Archives/Public/public-design-tokens-log/2022Nov/0060.html">DTCG #100 (Nov. 2022)</a>, <a href="https://github.com/tokens-studio/figma-plugin/issues/2280">Tokens Studio #2280 (offen seit Sep. 2023)</a></li>
+</ul><small>Gelesen am 15.12.2026, Quellen in meta/probleme.md. Das Tool prüft eine vorhandene Schatten-Skala; es erzeugt keine neue (dafür gibt es Generatoren).</small></div>
+
+<div class="card explain"><h2>So sieht das Problem aus</h2>
+<p>Schatten zeigen, was „über“ der Seite schwebt: Karte, Menü, Dialog. Auf weißem Grund funktioniert das. Im Dunkelmodus verschwindet ein schwarzer Schatten auf fast schwarzem Grund, und alles liegt scheinbar flach. Dazu kommt: Wenn jede Stufe einzeln eingestellt wurde, fällt das Licht mal von oben, mal von links.</p>
+<div class="ba">
+<figure><figcaption class="bad">Vorher: gleiche Schatten in Hell und Dunkel</figcaption>
+<div class="demo" aria-label="Nachgebaute Vorschau vorher">
+<div class="light"><div class="chip" style="box-shadow:0 1px 3px rgba(0,0,0,.15)">Karte</div><div class="chip" style="box-shadow:4px 3px 6px rgba(0,0,0,.35)">Menü</div><div class="chip" style="box-shadow:0 10px 24px rgba(0,0,0,.18)">Dialog</div></div>
+<div class="dark"><div class="chip" style="background:#121212;box-shadow:0 1px 3px rgba(0,0,0,.15)">Karte</div><div class="chip" style="background:#121212;box-shadow:4px 3px 6px rgba(0,0,0,.35)">Menü</div><div class="chip" style="background:#121212;box-shadow:0 10px 24px rgba(0,0,0,.18)">Dialog</div></div>
+</div>
+<div class="note">Rechts sind die drei Flächen nicht zu unterscheiden. Links fällt der Schatten beim Menü schräg und sieht schmutzig aus.</div></figure>
+<figure><figcaption class="good">Nachher: eine Lichtrichtung, hellere Flächen im Dunkeln</figcaption>
+<div class="demo" aria-label="Nachgebaute Vorschau nachher">
+<div class="light"><div class="chip" style="box-shadow:0 1px 3px rgba(0,0,0,.15)">Karte</div><div class="chip" style="box-shadow:0 4px 8px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.08)">Menü</div><div class="chip" style="box-shadow:0 10px 24px rgba(0,0,0,.18)">Dialog</div></div>
+<div class="dark"><div class="chip" style="background:#1c1c1c;box-shadow:0 1px 3px rgba(0,0,0,.4)">Karte</div><div class="chip" style="background:#262626;box-shadow:0 4px 8px rgba(0,0,0,.45)">Menü</div><div class="chip" style="background:#303030;box-shadow:0 10px 24px rgba(0,0,0,.5)">Dialog</div></div>
+</div>
+<div class="note">Jede Stufe hat im Dunkelmodus eine etwas hellere Fläche. So bleibt die Reihenfolge sichtbar, auch wenn der Schatten fast verschwindet.</div></figure>
+</div></div>
+
+<h2>1. Deine Schatten</h2>
+<p>Eine Stufe pro Zeile, von der niedrigsten zur höchsten: <code>Name: box-shadow-Wert</code>, z. B. <code>--shadow-1: 0 1px 2px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.08)</code>. Mehrere Ebenen mit Komma. Oder Token-JSON mit <code>$type: "shadow"</code> (DTCG, auch als Liste von Ebenen). Alles bleibt in deinem Browser.</p>
+<label for="input">Schatten (Hellmodus)</label>
+<textarea id="input" spellcheck="false" placeholder="--shadow-1: 0 1px 2px rgba(0,0,0,.12)&#10;--shadow-2: 0 2px 6px rgba(0,0,0,.12)"></textarea>
+<details><summary>Eigene Schatten für den Dunkelmodus (freiwillig)</summary>
+<p style="margin-top:8px">Gleiche Reihenfolge und Anzahl wie oben. Leer lassen, wenn im Dunkelmodus dieselben Schatten gelten.</p>
+<label for="inputDark">Schatten (Dunkelmodus)</label>
+<textarea id="inputDark" spellcheck="false" style="min-height:120px"></textarea>
+</details>
+<div class="surf">
+<div><span class="sw" id="swL"></span><label for="surfL">Fläche hell</label><input type="text" id="surfL" value="#ffffff"></div>
+<div><span class="sw" id="swD"></span><label for="surfD">Fläche dunkel</label><input type="text" id="surfD" value="#121212"></div>
+</div>
+<div class="row">
+  <button class="primary" id="run">Prüfen</button>
+  <button id="sample">Beispiel laden</button>
+  <span id="msg" role="alert" class="err"></span>
+</div>
+
+<section id="out" hidden>
+<h2 id="outTitle" tabindex="-1">Ergebnis</h2>
+<div class="stats" id="stats"></div>
+
+<h2>Alle Stufen nebeneinander</h2>
+<p>Links auf heller, rechts auf dunkler Fläche, mit deinen echten Werten gezeichnet. Die Zahl unter dem Namen schätzt, wie stark sich die dunkelste Stelle des Schattens von der Fläche abhebt (Kontrast; 1 heißt unsichtbar).</p>
+<div class="stage" id="stage"></div>
+
+<h2>Befunde</h2>
+<div class="card"><ul class="findings" id="findings"></ul></div>
+
+<h2>Werte je Stufe</h2>
+<div class="card tablewrap"><table><thead><tr><th scope="col">Stufe</th><th scope="col">Ebenen</th><th scope="col">Höhe (Schätzung)</th><th scope="col">Richtung</th><th scope="col">Deckkraft</th><th scope="col">Sichtbar hell / dunkel</th></tr></thead><tbody id="table"></tbody></table></div>
+
+<h2>Spiel: Welche Karte liegt höher?</h2>
+<p>Die Stufen sind gemischt. Tippe sie von der <strong>niedrigsten</strong> zur <strong>höchsten</strong> an. Wenn du zwei Stufen verwechselst, sind sie wahrscheinlich auch für andere zu ähnlich.</p>
+<div class="row" style="margin-top:0"><label for="gameMode">Fläche</label><select id="gameMode"><option value="light">hell</option><option value="dark">dunkel (ohne Flächenvorschlag)</option><option value="darkfix">dunkel mit vorgeschlagenen Flächen</option></select><button id="gameNew">Neu mischen</button></div>
+<div class="game" id="game" style="margin-top:12px"></div>
+<p id="gameMsg" role="status" style="margin-top:12px"></p>
+
+<h2>Code mit Flächen für den Dunkelmodus</h2>
+<div class="card">
+<p>Vorschlag: im Dunkelmodus bekommt jede Stufe eine etwas hellere Fläche (je Stufe 4 Prozentpunkte Weiß beigemischt) und der Schatten bleibt als zweites Signal. Die Werte sind ein Startpunkt, kein Standard.</p>
+<div class="row" style="margin-top:0"><label for="fmt">Format</label><select id="fmt"><option value="css">CSS-Variablen</option><option value="dtcg">DTCG-Tokens (JSON)</option></select></div>
+<pre class="code" id="code" tabindex="0" aria-label="Exportierter Code"></pre>
+<div class="row"><button class="primary" id="copy">Kopieren</button><span id="copyMsg" role="status"></span></div></div>
+</section>
+
+<footer>Tool 012 / 15.12.2026. So arbeitet das Tool: Die Reihenfolge deiner Zeilen ist die Reihenfolge der Stufen. <strong>Höhe</strong> ist eine Schätzung aus der größten Ebene: Abstand des Schattens plus halbe Unschärfe. Zwei Nachbarstufen gelten als zu nah, wenn die Höhe um weniger als 20 % wächst. <strong>Richtung</strong> ist der Winkel des Versatzes; Ebenen, die mehr als 15° von der häufigsten Richtung abweichen, werden gemeldet. <strong>Deckkraft</strong> zwischen 0,04 und 0,24 je Ebene ist eine Faustregel aus dem DEV-Artikel oben, keine Norm. <strong>Sichtbarkeit</strong>: alle Ebenen werden übereinander auf die Fläche gelegt und der Kontrast zur Fläche berechnet (wie bei WCAG); das ist die dunkelste mögliche Stelle, die echte Kante ist schwächer. Unter 1,10 zählt als „kaum sichtbar“ (eigener Schwellwert). Innere Schatten (<code>inset</code>) zählen nicht zur Höhe. rem/em werden mit 16 px gerechnet.</footer>
+</main>
+<script id="core">
+const SAMPLE=`--shadow-1: 0 1px 2px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,0.02)
+--shadow-2: 0 2px 4px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.08)
+--shadow-3: 3px 4px 8px rgba(0,0,0,.3)
+--shadow-4: 0 6px 8px rgba(0,0,0,.14), 0 3px 6px rgba(0,0,0,.1)
+--shadow-5: 0 4px 0 rgba(0,0,0,.06), 0 16px 32px rgba(0,0,0,.16)`;
+const NAMED={black:[0,0,0,1],white:[255,255,255,1],transparent:[0,0,0,0]};
+function num(s){return parseFloat(String(s).trim().replace(',','.'));}
+function parseColor(s){
+  if(s==null)return null;
+  if(typeof s==='object'){
+    if(s.colorSpace==='srgb'&&Array.isArray(s.components)&&s.components.length===3)return {r:s.components[0]*255,g:s.components[1]*255,b:s.components[2]*255,a:s.alpha==null?1:+s.alpha};
+    if(s.hex)return parseColor(s.hex);
+    return null;
+  }
+  s=String(s).trim().toLowerCase();
+  if(NAMED[s]){const n=NAMED[s];return {r:n[0],g:n[1],b:n[2],a:n[3]};}
+  let m=s.match(/^#([0-9a-f]{3,8})$/);
+  if(m){let h=m[1];if(h.length===3||h.length===4)h=[...h].map(c=>c+c).join('');if(h.length!==6&&h.length!==8)return null;
+    return {r:parseInt(h.slice(0,2),16),g:parseInt(h.slice(2,4),16),b:parseInt(h.slice(4,6),16),a:h.length===8?parseInt(h.slice(6,8),16)/255:1};}
+  m=s.match(/^rgba?\((.*)\)$/);
+  if(m){const parts=m[1].replace(/\s*\/\s*/,' / ').split(/\s*,\s*|\s+/).filter(x=>x&&x!=='/');if(parts.length<3)return null;
+    const ch=p=>p.endsWith('%')?num(p)*2.55:num(p);const al=p=>p==null?1:p.endsWith('%')?num(p)/100:num(p);
+    const c={r:ch(parts[0]),g:ch(parts[1]),b:ch(parts[2]),a:al(parts[3])};return [c.r,c.g,c.b,c.a].every(isFinite)?c:null;}
+  return null;
+}
+function hex(c){return '#'+[c.r,c.g,c.b].map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');}
+function cssColor(c){return c.a>=1?hex(c):`rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${fmtDot(c.a)})`;}
+function fmtDot(n){return String(Math.round(n*1000)/1000);}
+function fmt(n,d=2){return (Math.round(n*10**d)/10**d).toString().replace('.',',');}
+function parseLength(t){
+  if(typeof t==='number')return t;
+  if(t&&typeof t==='object'&&t.value!=null){const f=t.unit==='rem'||t.unit==='em'?16:1;return num(t.value)*f;}
+  const m=String(t).trim().match(/^(-?\d*[.,]?\d+)(px|rem|em)?$/);if(!m)return NaN;
+  const v=num(m[1]);if(!m[2]&&v!==0&&String(t).trim()!==m[1])return NaN;return m[2]==='rem'||m[2]==='em'?v*16:v;
+}
+function splitTop(s){const out=[];let d=0,cur='';for(const ch of s){if(ch==='(')d++;if(ch===')')d--;if(ch===','&&d===0){out.push(cur);cur='';}else cur+=ch;}if(cur.trim())out.push(cur);return out.map(x=>x.trim());}
+function parseBoxShadow(str){
+  const layers=[];if(/^none$/i.test(str.trim()))return {layers};
+  for(const part of splitTop(str)){
+    const toks=part.match(/[a-z]+\([^)]*\)|\S+/gi)||[];let color=null,inset=false;const lens=[];
+    for(const t of toks){if(/^inset$/i.test(t)){inset=true;continue;}const c=parseColor(t);if(c){color=c;continue;}const l=parseLength(t);if(isFinite(l))lens.push(l);else return {error:`„${t}“ verstehe ich nicht`};}
+    if(lens.length<2||lens.length>4)return {error:`Ebene „${part}“ braucht 2 bis 4 Längen`};
+    layers.push({x:lens[0],y:lens[1],blur:lens[2]||0,spread:lens[3]||0,color:color||{r:0,g:0,b:0,a:1},inset});
+  }
+  return {layers};
+}
+function parseJSON(data,errors){
+  const flat={};
+  (function walk(node,path,type){if(!node||typeof node!=='object')return;const t=node.$type||type;
+    if('$value' in node){flat[path.join('.')]={value:node.$value,type:t};return;}
+    for(const k of Object.keys(node))if(!k.startsWith('$'))walk(node[k],path.concat(k),t);})(data,[],null);
+  const ref=v=>typeof v==='string'&&/^\{[^}]+\}$/.test(v.trim())?v.trim().slice(1,-1):null;
+  const deref=(v,depth=0)=>{const r=ref(v);if(!r)return v;if(depth>10||!flat[r])throw new Error(`Verweis {${r}} nicht gefunden`);return deref(flat[r].value,depth+1);};
+  const levels=[];
+  for(const [name,tok] of Object.entries(flat)){if(tok.type!=='shadow')continue;
+    try{let v=deref(tok.value);const arr=Array.isArray(v)?v:[v];const layers=[];
+      for(let el of arr){el=deref(el);for(const o of (Array.isArray(el)?el:[el])){
+        const color=parseColor(deref(o.color));if(!color)throw new Error('Farbe nicht lesbar');
+        const L=k=>{const n=parseLength(deref(o[k]==null?0:o[k]));if(!isFinite(n))throw new Error(`${k} nicht lesbar`);return n;};
+        layers.push({x:L('offsetX'),y:L('offsetY'),blur:L('blur'),spread:L('spread'),color,inset:!!o.inset});}}
+      levels.push({name,layers});
+    }catch(e){errors.push(`${name}: ${e.message}`);}}
+  if(!levels.length&&!errors.length)errors.push('Keine Tokens mit $type "shadow" gefunden.');
+  return levels;
+}
+function parseShadows(text){
+  const errors=[];const t=text.trim();if(!t)return {levels:[],errors:['Keine Schatten eingegeben.']};
+  if(t.startsWith('{')){let data;try{data=JSON.parse(t);}catch(e){return {levels:[],errors:['JSON nicht lesbar: '+e.message]};}return {levels:parseJSON(data,errors),errors};}
+  const levels=[];
+  t.split(/\n/).forEach((line,i)=>{const l=line.trim();if(!l||l.startsWith('//')||l.startsWith('#'))return;
+    const m=l.match(/^([^:]+?)\s*:\s*(.+?)\s*;?$/);if(!m){errors.push(`Zeile ${i+1}: erwartet „Name: Wert“`);return;}
+    const r=parseBoxShadow(m[2]);if(r.error){errors.push(`Zeile ${i+1}: ${r.error}`);return;}
+    levels.push({name:m[1].replace(/^--/,''),layers:r.layers});});
+  return {levels,errors};
+}
+function lum(c){const f=v=>{v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);};return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b);}
+function contrast(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);}
+function over(top,base){const a=top.a;return {r:top.r*a+base.r*(1-a),g:top.g*a+base.g*(1-a),b:top.b*a+base.b*(1-a),a:1};}
+function mix(base,other,p){return {r:base.r+(other.r-base.r)*p,g:base.g+(other.g-base.g)*p,b:base.b+(other.b-base.b)*p,a:1};}
+function visibility(layers,surface){let c={...surface,a:1};for(const l of layers)if(!l.inset)c=over(l.color,c);return contrast(c,surface);}
+function lift(layers){let h=0;for(const l of layers){if(l.inset)continue;h=Math.max(h,Math.hypot(l.x,l.y)+l.blur/2+Math.max(0,l.spread));}return h;}
+function angleOf(l){return (Math.atan2(l.y,l.x)*180/Math.PI+360)%360;}
+function dirWord(a){const w=[[0,"rechts"],[90,"unten"],[180,"links"],[270,"oben"],[360,"rechts"]];for(const [d,n] of w)if(angDiff(a,d)<=22.5)return n;return a<90?"rechts unten":a<180?"links unten":a<270?"links oben":"rechts oben";}
+function angDiff(a,b){const d=Math.abs(a-b)%360;return d>180?360-d:d;}
+function dominantAngle(levels){
+  const angs=[];for(const lv of levels)for(const l of lv.layers)if(!l.inset&&Math.hypot(l.x,l.y)>0.5)angs.push(Math.round(angleOf(l)));
+  if(!angs.length)return null;let best=angs[0],bc=-1;for(const a of angs){const c=angs.filter(b=>angDiff(a,b)<=15).length;if(c>bc){bc=c;best=a;}}return best;
+}
+const VIS_MIN=1.10,ALPHA_MAX=0.24,ALPHA_MIN=0.04,STEP_MIN=1.2,DIR_TOL=15,DARK_STEP=0.04;
+function analyze(levels,surfL,surfD,darkLevels){
+  const findings=[];const dom=dominantAngle(levels);
+  const rows=levels.map((lv,i)=>{const dl=darkLevels&&darkLevels[i]?darkLevels[i].layers:lv.layers;
+    return {name:lv.name,layers:lv.layers,darkLayers:dl,lift:lift(lv.layers),visL:visibility(lv.layers,surfL),visD:visibility(dl,surfD),
+      alphas:lv.layers.map(l=>l.color.a),angles:lv.layers.filter(l=>!l.inset&&Math.hypot(l.x,l.y)>0.5).map(angleOf)};});
+  rows.forEach((r,i)=>{
+    if(i>0){const p=rows[i-1];
+      if(r.lift<=p.lift)findings.push({sev:'bad',type:'Reihenfolge',level:i,text:`${r.name} wirkt nicht höher als ${p.name} (Höhe ${fmt(r.lift,1)} gegen ${fmt(p.lift,1)}). Reihenfolge oder Werte prüfen.`});
+      else if(p.lift>0&&r.lift/p.lift<STEP_MIN)findings.push({sev:'warn',type:'Abstand',level:i,text:`${p.name} und ${r.name} liegen sehr nah beieinander (+${Math.round((r.lift/p.lift-1)*100)} %). Kaum jemand sieht den Unterschied; zusammenlegen oder spreizen.`});}
+    r.layers.forEach((l,j)=>{const ln=r.layers.length>1?` (Ebene ${j+1})`:'';
+      if(l.color.a>ALPHA_MAX)findings.push({sev:'warn',type:'Deckkraft',level:i,text:`${r.name}${ln}: Deckkraft ${fmt(l.color.a)} liegt über ${fmt(ALPHA_MAX)}. Wirkt eher wie ein grauer Kasten als wie Licht; besser zwei, drei schwächere Ebenen.`});
+      if(l.color.a<ALPHA_MIN&&l.color.a>0)findings.push({sev:'info',type:'Deckkraft',level:i,text:`${r.name}${ln}: Deckkraft ${fmt(l.color.a,3)} ist kaum zu sehen. Die Ebene kann wahrscheinlich weg.`});
+      if(!l.inset&&l.blur===0&&Math.hypot(l.x,l.y)>0)findings.push({sev:'info',type:'Kante',level:i,text:`${r.name}${ln}: Unschärfe 0 mit Versatz gibt eine harte Kante. Das wirkt aufgeklebt, nicht schwebend (gewollt bei flachen Stilen).`});});
+    if(dom!=null)for(const a of r.angles)if(angDiff(a,dom)>DIR_TOL){findings.push({sev:'warn',type:'Richtung',level:i,text:`${r.name}: Licht kommt aus einer anderen Richtung (Schatten zeigt nach ${dirWord(a)} (${Math.round(a)}°), die übrigen nach ${dirWord(dom)} (${dom}°)). Versatz angleichen.`});break;}
+    if(r.visL<VIS_MIN)findings.push({sev:'warn',type:'Sichtbarkeit',level:i,text:`${r.name} ist auf der hellen Fläche kaum sichtbar (Kontrast ${fmt(r.visL)}).`});
+  });
+  const darkWeak=rows.filter(r=>r.visD<VIS_MIN);
+  if(darkWeak.length)findings.push({sev:'bad',type:'Dunkelmodus',level:-1,text:`Im Dunkelmodus kaum sichtbar: ${darkWeak.map(r=>`${r.name} (${fmt(r.visD)})`).join(', ')}. Höhe dort zusätzlich über hellere Flächen zeigen (Vorschlag unten).`});
+  const darkSurfaces=rows.map((r,i)=>mix(surfD,{r:255,g:255,b:255,a:1},DARK_STEP*(i+1)));
+  const surfSteps=darkSurfaces.map((s,i)=>contrast(s,i?darkSurfaces[i-1]:surfD));
+  const counts={bad:findings.filter(f=>f.sev==='bad').length,warn:findings.filter(f=>f.sev==='warn').length,info:findings.filter(f=>f.sev==='info').length};
+  return {rows,findings,dom,darkSurfaces,surfSteps,counts};
+}
+function shadowCSS(layers){return layers.length?layers.map(l=>`${l.inset?'inset ':''}${px(l.x)} ${px(l.y)} ${px(l.blur)} ${px(l.spread)} ${cssColor(l.color)}`).join(', '):'none';}
+function px(n){return n===0?'0':fmtDot(n)+'px';}
+function slug(n){return n.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase();}
+function toCSS(res,surfL,surfD){
+  const L=['/* Schatten-Stufen, erzeugt mit dem Schatten-Stufen-Prüfer */',':root {',`  --surface: ${hex(surfL)};`];
+  res.rows.forEach(r=>{L.push(`  --${slug(r.name)}: ${shadowCSS(r.layers)};`);L.push(`  --surface-${slug(r.name)}: ${hex(surfL)};`);});
+  L.push('}','@media (prefers-color-scheme: dark) {','  :root {',`    --surface: ${hex(surfD)};`);
+  res.rows.forEach((r,i)=>{if(r.darkLayers!==r.layers)L.push(`    --${slug(r.name)}: ${shadowCSS(r.darkLayers)};`);L.push(`    --surface-${slug(r.name)}: ${hex(res.darkSurfaces[i])};`);});
+  L.push('  }','}','/* Immer als Paar verwenden: */','/* .karte { background: var(--surface-'+slug(res.rows[0]?res.rows[0].name:'shadow-1')+'); box-shadow: var(--'+slug(res.rows[0]?res.rows[0].name:'shadow-1')+'); } */');
+  return L.join('\n');
+}
+function dtcgColor(c){return {colorSpace:'srgb',components:[c.r,c.g,c.b].map(v=>Math.round(v/255*10000)/10000),alpha:Math.round(c.a*1000)/1000,hex:hex(c)};}
+function dtcgShadow(layers){const o=layers.map(l=>{const s={color:dtcgColor(l.color),offsetX:{value:l.x,unit:'px'},offsetY:{value:l.y,unit:'px'},blur:{value:l.blur,unit:'px'},spread:{value:l.spread,unit:'px'}};if(l.inset)s.inset=true;return s;});return o.length===1?o[0]:o;}
+function toDTCG(res,surfL,surfD){
+  const out={shadow:{$type:'shadow'},surface:{$type:'color'}};
+  res.rows.forEach((r,i)=>{const k=slug(r.name);out.shadow[k]={$value:dtcgShadow(r.layers)};
+    if(r.darkLayers!==r.layers)out.shadow[k+'-dark']={$value:dtcgShadow(r.darkLayers)};
+    out.surface[k]={$value:dtcgColor(surfL)};out.surface[k+'-dark']={$value:dtcgColor(res.darkSurfaces[i]),$description:`Dunkelmodus: ${hex(surfD)} mit ${Math.round(DARK_STEP*(i+1)*100)} % Weiß`};});
+  return JSON.stringify(out,null,2);
+}
+function gameScore(order){let ok=0;const swaps=[];for(let i=0;i<order.length;i++){if(order[i]===i)ok++;}
+  for(let i=0;i<order.length-1;i++)if(order[i]>order[i+1])swaps.push([order[i+1],order[i]]);return {ok,total:order.length,swaps};}
+if(typeof module!=='undefined')module.exports={SAMPLE,parseColor,parseBoxShadow,parseShadows,analyze,toCSS,toDTCG,visibility,lift,contrast,gameScore,shadowCSS,dominantAngle};
+</script>
+<script>
+const $=s=>document.querySelector(s);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+let last=null,surfaces=null,game=null;
+function textOn(c){return lum(c)>0.18?'#1a1a1a':'#eeeeee';}
+function readSurfaces(){const L=parseColor($('#surfL').value),D=parseColor($('#surfD').value);
+  if(L)$('#swL').style.background=hex(L);if(D)$('#swD').style.background=hex(D);return L&&D?{L:{...L,a:1},D:{...D,a:1}}:null;}
+function card(r,surface,layers,i){const t=textOn(surface);return `<div class="lvl" style="background:${hex(surface)};color:${t};box-shadow:${esc(shadowCSS(layers))}"><b>${esc(r.name)}</b><span>Stufe ${i+1}</span></div>`;}
+function run(focus=true){
+  $('#msg').textContent='';const s=readSurfaces();if(!s){$('#msg').textContent='Flächenfarbe nicht lesbar (z. B. #ffffff oder rgb(18 18 18)).';return;}
+  const p=parseShadows($('#input').value);let dark=null;
+  if($('#inputDark').value.trim()){const d=parseShadows($('#inputDark').value);if(d.errors.length){$('#msg').textContent='Dunkelmodus: '+d.errors.join(' · ');return;}
+    if(d.levels.length!==p.levels.length){$('#msg').textContent=`Dunkelmodus hat ${d.levels.length} Stufen, Hellmodus ${p.levels.length}. Bitte gleich viele.`;return;}dark=d.levels;}
+  if(p.errors.length){$('#msg').textContent=p.errors.join(' · ');if(!p.levels.length)return;}
+  if(p.levels.length<2){$('#msg').textContent='Mindestens zwei Stufen nötig.';return;}
+  surfaces=s;last=analyze(p.levels,s.L,s.D,dark);const res=last;
+  $('#stats').innerHTML=[[res.rows.length,'Stufen'],[res.counts.bad,'Fehler'],[res.counts.warn,'Warnungen'],[res.rows.filter(r=>r.visD<VIS_MIN).length,'im Dunkeln kaum sichtbar']].map(([n,l])=>`<div class="card"><p class="score">${n}</p><p>${l}</p></div>`).join('');
+  const vis=(v)=>`<span class="${v<VIS_MIN?'bad':'ok'}">${fmt(v)}</span>`;
+  $('#stage').innerHTML=`<div style="background:${hex(s.L)}"><h3 style="color:${textOn(s.L)}">Hell</h3>${res.rows.map((r,i)=>card(r,s.L,r.layers,i).replace('</span></div>',`</span><span>${fmt(r.visL)}</span></div>`)).join('')}</div>
+    <div style="background:${hex(s.D)}"><h3 style="color:${textOn(s.D)}">Dunkel</h3>${res.rows.map((r,i)=>card(r,s.D,r.darkLayers,i).replace('</span></div>',`</span><span>${fmt(r.visD)}</span></div>`)).join('')}</div>`;
+  const tagCls={bad:"bad",warn:"warn",info:"info"};
+  $('#findings').innerHTML=res.findings.length?res.findings.map(f=>`<li><span class="tag ${tagCls[f.sev]}">${f.type}</span> ${esc(f.text)}</li>`).join(''):'<li><span class="tag ok">gut</span> Keine Befunde: Reihenfolge, Richtung, Deckkraft und Sichtbarkeit passen.</li>';
+  $('#table').innerHTML=res.rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.layers.length}</td><td>${fmt(r.lift,1)}</td><td>${r.angles.length?r.angles.map(a=>Math.round(a)+'°').join(', '):'–'}</td><td>${r.alphas.map(a=>fmt(a)).join(', ')}</td><td>${vis(r.visL)} / ${vis(r.visD)}</td></tr>`).join('');
+  showCode();newGame();
+  $('#out').hidden=false;if(focus)$('#outTitle').focus();
+}
+function showCode(){if(!last)return;$('#code').textContent=$('#fmt').value==='css'?toCSS(last,surfaces.L,surfaces.D):toDTCG(last,surfaces.L,surfaces.D);$('#copyMsg').textContent='';}
+function newGame(){if(!last)return;const n=last.rows.length;const idx=[...Array(n).keys()];
+  do{for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}}while(n>1&&idx.every((v,i)=>v===i));
+  game={shuffled:idx,picked:[]};drawGame();$('#gameMsg').textContent='';}
+function drawGame(){const mode=$('#gameMode').value;const base=mode==='light'?surfaces.L:surfaces.D;
+  $('#game').style.background=hex(base);
+  $('#game').innerHTML=game.shuffled.map(k=>{const r=last.rows[k];const surf=mode==='darkfix'?last.darkSurfaces[k]:base;const layers=mode==='light'?r.layers:r.darkLayers;
+    const pos=game.picked.indexOf(k);const done=game.picked.length===game.shuffled.length;
+    const label=done?`<b>${esc(r.name)}</b><span>${pos===k?'richtig':'gehört auf Platz '+(k+1)}</span>`:pos>=0?`<span class="pick">${pos+1}</span>`:'<span>?</span>';
+    return `<button class="lvl" data-k="${k}" style="background:${hex(surf)};color:${textOn(surf)};box-shadow:${esc(shadowCSS(layers))}" ${pos>=0||done?'disabled':''} aria-label="${pos>=0?'Gewählt als '+(pos+1):'Karte wählen'}">${label}</button>`;}).join('');
+  $('#game').querySelectorAll('button.lvl').forEach(b=>b.onclick=()=>{game.picked.push(+b.dataset.k);drawGame();
+    if(game.picked.length===game.shuffled.length){const sc=gameScore(game.picked);
+      $('#gameMsg').textContent=`${sc.ok} von ${sc.total} an der richtigen Stelle.`+(sc.swaps.length?` Verwechselt: ${sc.swaps.map(([a,b])=>last.rows[a].name+' / '+last.rows[b].name).join(', ')}.`:' Die Stufen sind gut zu unterscheiden.');}
+    else{const nb=$('#game').querySelector('button.lvl:not([disabled])');if(nb)nb.focus();}});}
+$('#run').onclick=()=>run();
+$('#sample').onclick=()=>{$('#input').value=SAMPLE;$('#inputDark').value='';$('#surfL').value='#ffffff';$('#surfD').value='#121212';run();};
+$('#fmt').onchange=showCode;$('#gameNew').onclick=newGame;$('#gameMode').onchange=()=>{if(game){game.picked=[];drawGame();$('#gameMsg').textContent='';}};
+['#surfL','#surfD'].forEach(id=>$(id).addEventListener('change',()=>{if(last)run(false);else readSurfaces();}));
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#code').textContent);$('#copyMsg').textContent='Kopiert.';}catch{$('#copyMsg').textContent='Kopieren nicht möglich, bitte von Hand markieren.';}};
+readSurfaces();
+if(new URLSearchParams(location.search).has('beispiel')){$('#input').value=SAMPLE;run(false);}
+</script>
+</body>
+</html>
